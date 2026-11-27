@@ -1,7 +1,8 @@
 """Small web server that every host runs.
 
   GET  /, /health  answers "OK" (Render's port check, UptimeRobot, the other host's heartbeat)
-  GET  /status     shows this host's name and whether it is the active bot or on standby
+  GET  /status     shows this host's name, whether it is the active bot or on standby, and how the other
+                   host looked at the last check (the website reads this; see STATUS_ALLOW_ORIGIN)
   POST /render     draws a welcome image for the other host (signed with IMAGE_WORKER_SECRET)
 """
 import asyncio
@@ -90,7 +91,11 @@ async def _render(request: web.Request) -> web.Response:
 
 def create_app(role: Callable[[], str]) -> web.Application:
     async def status(request: web.Request) -> web.Response:
-        return web.json_response({"node": config.NODE_NAME, "version": config.VERSION, "role": role(), "peer": dict(ha.peer)})
+        headers = {"Cache-Control": "no-store"}
+        if config.STATUS_ALLOW_ORIGIN:                  # lets the website show this host (and its peer) in a browser
+            headers["Access-Control-Allow-Origin"] = config.STATUS_ALLOW_ORIGIN
+        return web.json_response({"node": config.NODE_NAME, "version": config.VERSION, "role": role(),
+                                  "peer": dict(ha.peer)}, headers=headers)
 
     app = web.Application(client_max_size=MAX_REQUEST_BYTES)
     app.add_routes([web.get("/", _ok), web.get("/health", _ok), web.get("/status", status),

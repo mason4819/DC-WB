@@ -15,7 +15,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Version: the whole number is bumped for important updates, the decimal for small ones (V2.1 -> V2.2 -> V3.0).
 # This is the only place to change it; see CHANGELOG.md.
-VERSION = "V2.1"
+VERSION = "V2.2"
 
 STARTED_AT = time.time()  # roughly when this process started (for the uptime display)
 
@@ -109,6 +109,11 @@ CHART_MINUTES = min(max(_env_int("CHART_MINUTES", 60), 10), 720)      # how far 
 MONITOR_POST_EVERY = max(_env_int("MONITOR_POST_EVERY", 4), 1)        # redraw + edit the chart every N samples (4 = every 2 min)
 MONITOR_WRITE_EVERY = max(_env_int("MONITOR_WRITE_EVERY", 10), 1)     # save samples to the database in one batch every N samples
 METRIC_RETENTION_HOURS = 24              # older samples are deleted from the database
+
+# --- Public status page ---------------------------------------------------------
+# The website reads GET /status from the browser, so that answer carries a CORS header for the
+# site. Set STATUS_ALLOW_ORIGIN to "*" to allow any site, or to an empty value to switch it off.
+STATUS_ALLOW_ORIGIN = os.getenv("STATUS_ALLOW_ORIGIN", "https://mason4819.github.io").strip()
 
 # --- Rotating bot status (cogs/status.py) -------------------------------------
 STATUS_INTERVAL = max(_env_int("STATUS_INTERVAL", 30), 5)              # seconds between presence changes (Discord allows 5 at the fastest)

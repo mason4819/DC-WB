@@ -83,6 +83,7 @@ LOG_LEVEL=INFO
 - `SYNC_COMMANDS`：預設 `true`。啟動時機器人會比對指令內容，**沒有變動就不會呼叫 Discord 登錄**（雙主機輪流啟動也不會重複登錄）；填 `false` 則完全不登錄。
 - `DATA_DIR`（選填）：本機資料庫與背景快取檔的資料夾，預設是專案內的 `data/`。
 - `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`（選填）：兩個都填就改用 Turso 雲端資料庫保存設定，詳見第 14 節。
+- `STATUS_ALLOW_ORIGIN`（選填）：允許哪個網站在瀏覽器讀取 `/status`（預設 `https://mason4819.github.io`），網站的「服務狀態」區塊會用到；填 `*` 允許所有網站，留空則關閉。
 - `STATUS_ROTATION`（選填）：填 `false` 可關閉狀態輪播；`STATUS_INTERVAL`（預設 30）每幾秒換一句，最低 5。
 - `STATUS_GUILD_ID` / `STATUS_CHANNEL_ID`（選填）：狀態折線圖要發到哪個伺服器的哪個頻道，預設已填好；`CHART_MINUTES`（預設 60）圖表看多久；`MONITOR_POST_EVERY`（預設 4，約每 2 分鐘）每幾筆紀錄重畫並更新一次圖；`MONITOR_WRITE_EVERY`（預設 10）每幾筆紀錄一次寫進資料庫；`MONITOR=false` 關閉整個監控。
 - `ROLE_SWAP_GUILD_ID` / `ROLE_SWAP_WATCH_ROLE_ID` / `ROLE_SWAP_GIVE_ROLE_ID`（選填）：身分組互換規則用的伺服器與兩個身分組，預設已填好，詳見「身分組互換」一節。
