@@ -8,6 +8,7 @@ import discord
 from discord.ext import commands
 
 import database
+from utils import premium
 from utils.messaging import get_bot_member, role_problem
 
 log = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ class AutoRoleCog(commands.Cog, name="AutoRole"):
             settings = await database.get_settings("autorole", guild.id)
             if not settings["enabled"]:
                 return
-            role_ids = await database.get_autoroles(guild.id)
+            role_ids = (await database.get_autoroles(guild.id))[:await premium.autorole_limit(guild.id)]
             if not role_ids:
                 return
 

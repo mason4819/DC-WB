@@ -14,6 +14,7 @@ Design notes for a 512 MB / 0.1 CPU host:
 """
 import asyncio
 import base64
+import json
 import logging
 import sqlite3
 import time
@@ -96,6 +97,23 @@ SCHEMA_STATEMENTS = [
         guilds  INTEGER,
         members INTEGER,
         PRIMARY KEY (ts, host)
+    )""",
+    """CREATE TABLE IF NOT EXISTS license_keys (
+        key        TEXT PRIMARY KEY,
+        created_at INTEGER NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS premium_guilds (
+        guild_id     INTEGER PRIMARY KEY,
+        activated_at INTEGER NOT NULL,
+        activated_by INTEGER NOT NULL,
+        key_tail     TEXT    NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS premium_settings (
+        guild_id       INTEGER PRIMARY KEY,
+        image_title    TEXT,
+        image_subtitle TEXT,
+        embed_colour   INTEGER,
+        extra_messages TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS role_swap_state (
         guild_id INTEGER NOT NULL,
@@ -469,7 +487,7 @@ async def peek_settings(kind: str, guild_id: int) -> Optional[dict[str, Any]]:
 async def delete_guild_data(guild_id: int) -> None:
     """Remove everything stored for a server (settings, management list)."""
     tables = ("access_list", "welcome_settings", "leave_settings", "autorole_settings", "autorole_roles", "custom_backgrounds",
-              "role_swap_state", "guild_settings")
+              "role_swap_state", "premium_settings", "guild_settings")
     await _backend.run([(f"DELETE FROM {table} WHERE guild_id = ?", (guild_id,)) for table in tables])
     for key in [key for key in _cache if key[1] == guild_id]:
         _cache.pop(key, None)
@@ -558,6 +576,7 @@ async def delete_asset(name: str) -> None:
 
 # ------------------------------------------------------------ auto roles (a list)
 MAX_AUTOROLES = 10
+PREMIUM_MAX_AUTOROLES = 25      # a Discord menu holds at most 25 options
 
 
 async def get_autoroles(guild_id: int) -> list[int]:
@@ -600,9 +619,9 @@ async def remove_autorole(guild_id: int, role_id: Optional[int] = None) -> int:
     return removed
 
 
-async def set_autoroles(guild_id: int, role_ids: list[int]) -> None:
-    """Replace the whole list."""
-    unique = list(dict.fromkeys(role_ids))[:MAX_AUTOROLES]
+async def set_autoroles(guild_id: int, role_ids: list[int], limit: int = MAX_AUTOROLES) -> None:
+    """Replace the whole list (at most `limit` roles; servers with the advanced features get more)."""
+    unique = list(dict.fromkeys(role_ids))[:limit]
     statements = [("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,)),
                   ("DELETE FROM autorole_roles WHERE guild_id = ?", (guild_id,))]
     statements += [("INSERT INTO autorole_roles (guild_id, role_id) VALUES (?, ?)", (guild_id, rid)) for rid in unique]
@@ -654,3 +673,114 @@ async def save_role_swap(guild_id: int, changes: dict[int, Optional[str]]) -> No
                                (guild_id, user_id, state)))
     for start in range(0, len(statements), 100):          # keep each request a sensible size
         await _backend.run(statements[start:start + 100])
+
+
+# ------------------------------------------------- licence keys and advanced-feature servers
+async def is_premium(guild_id: int) -> bool:
+    """Has this server activated the advanced features? Read once per server, then from memory."""
+    key = ("premium", guild_id)
+    cached = _cache.get(key)
+    if cached is None:
+        rows = (await _backend.run([("SELECT 1 AS yes FROM premium_guilds WHERE guild_id = ?", (guild_id,))]))[0]
+        cached = {"on": bool(rows)}
+        if len(_cache) >= _CACHE_LIMIT:
+            _cache.clear()
+        _cache[key] = cached
+    return cached["on"]
+
+
+async def get_premium(guild_id: int) -> Optional[dict]:
+    rows = (await _backend.run([("SELECT guild_id, activated_at, activated_by, key_tail FROM premium_guilds "
+                                 "WHERE guild_id = ?", (guild_id,))]))[0]
+    return rows[0] if rows else None
+
+
+async def redeem_key(guild_id: int, user_id: int, key: str) -> str:
+    """Use a key for a server. Returns "ok", "invalid" (unknown or already used) or "already" (server is active).
+
+    The key is deleted in the same statement that finds it, so two people can never use it twice.
+    A server that is already active does not use up a key.
+    """
+    if await is_premium(guild_id):
+        return "already"
+    deleted = (await _backend.run([("DELETE FROM license_keys WHERE key = ? RETURNING key", (key,))]))[0]
+    if not deleted:
+        return "invalid"
+    try:
+        await _backend.run([("INSERT OR REPLACE INTO premium_guilds (guild_id, activated_at, activated_by, key_tail) "
+                             "VALUES (?, ?, ?, ?)", (guild_id, int(time.time()), user_id, key[-3:]))])
+    except DatabaseError:
+        try:                                    # the key was consumed but the server was not saved: give the key back
+            await _backend.run([("INSERT OR IGNORE INTO license_keys (key, created_at) VALUES (?, ?)", (key, int(time.time())))])
+        except DatabaseError:
+            log.error("Key ending %s was used but the server %s could not be saved, and the key could not be restored",
+                      key[-3:], guild_id)
+        raise
+    _cache[("premium", guild_id)] = {"on": True}
+    return "ok"
+
+
+async def add_keys(keys: list[str]) -> int:
+    """Add unused keys (already known ones are skipped). Returns how many were new."""
+    if not keys:
+        return 0
+    before = await count_keys()
+    now = int(time.time())
+    for start in range(0, len(keys), 100):
+        await _backend.run([("INSERT OR IGNORE INTO license_keys (key, created_at) VALUES (?, ?)", (key, now))
+                            for key in keys[start:start + 100]])
+    return await count_keys() - before
+
+
+async def count_keys() -> int:
+    return (await _backend.run([("SELECT COUNT(*) AS n FROM license_keys", ())]))[0][0]["n"]
+
+
+async def list_premium_guilds() -> list[dict]:
+    return (await _backend.run([("SELECT guild_id, activated_at, activated_by, key_tail FROM premium_guilds "
+                                 "ORDER BY activated_at DESC", ())]))[0]
+
+
+async def revoke_premium(guild_id: int) -> None:
+    await _backend.run([("DELETE FROM premium_guilds WHERE guild_id = ?", (guild_id,))])
+    _cache[("premium", guild_id)] = {"on": False}
+
+
+PREMIUM_DEFAULTS = {"image_title": None, "image_subtitle": None, "embed_colour": None, "extra_messages": []}
+
+
+async def get_premium_settings(guild_id: int) -> dict:
+    """Customisation chosen by a server with the advanced features. Read once, then from memory."""
+    key = ("premium_settings", guild_id)
+    cached = _cache.get(key)
+    if cached is None:
+        rows = (await _backend.run([("SELECT image_title, image_subtitle, embed_colour, extra_messages "
+                                     "FROM premium_settings WHERE guild_id = ?", (guild_id,))]))[0]
+        cached = dict(PREMIUM_DEFAULTS)
+        if rows:
+            row = rows[0]
+            cached.update(image_title=row["image_title"], image_subtitle=row["image_subtitle"],
+                          embed_colour=row["embed_colour"], extra_messages=_load_messages(row["extra_messages"]))
+        if len(_cache) >= _CACHE_LIMIT:
+            _cache.clear()
+        _cache[key] = cached
+    return {**cached, "extra_messages": list(cached["extra_messages"])}
+
+
+def _load_messages(text: Optional[str]) -> list[str]:
+    try:
+        value = json.loads(text) if text else []
+    except ValueError:
+        return []
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+async def update_premium_settings(guild_id: int, **fields) -> None:
+    """Change some of: image_title, image_subtitle, embed_colour, extra_messages (a list)."""
+    current = await get_premium_settings(guild_id)
+    current.update(fields)
+    await _backend.run([("INSERT OR REPLACE INTO premium_settings (guild_id, image_title, image_subtitle, embed_colour, "
+                         "extra_messages) VALUES (?, ?, ?, ?, ?)",
+                         (guild_id, current["image_title"], current["image_subtitle"], current["embed_colour"],
+                          json.dumps(current["extra_messages"], ensure_ascii=False)))])
+    _cache[("premium_settings", guild_id)] = current

@@ -40,7 +40,7 @@ async def channel_warnings(bot: commands.Bot, channel: Optional[discord.abc.Guil
                            embeds: bool, files: bool) -> list[str]:
     """List permission problems that would stop messages from arriving in a channel."""
     if not isinstance(channel, discord.TextChannel):
-        return ["設定的頻道已經不存在，請用「頻道」指令重新選擇。"]
+        return ["設定的頻道已經不存在，請到 /設定 重新選擇頻道。"]
     me = await get_bot_member(bot, channel.guild)
     if me is None:
         return ["無法確認機器人在這個伺服器的權限。"]
@@ -83,7 +83,7 @@ async def deliver(*, bot: commands.Bot, guild: discord.Guild, channel_id: Option
     """
     channel = guild.get_channel(channel_id) if channel_id else None
     if not isinstance(channel, discord.TextChannel):
-        return False, ["設定的頻道已經不存在，請用「頻道」指令重新選擇。"]
+        return False, ["設定的頻道已經不存在，請到 /設定 重新選擇頻道。"]
 
     me = await get_bot_member(bot, guild)
     if me is None:
@@ -121,7 +121,7 @@ async def deliver(*, bot: commands.Bot, guild: discord.Guild, channel_id: Option
         except discord.Forbidden:
             return False, [f"Discord 拒絕機器人在 {channel.mention} 發言，請檢查頻道權限。"]
         except discord.NotFound:
-            return False, ["設定的頻道已被刪除，請用「頻道」指令重新選擇。"]
+            return False, ["設定的頻道已被刪除，請到 /設定 重新選擇頻道。"]
         except discord.HTTPException as exc:
             log.warning("Discord API error while posting in guild %s: %s", guild.id, exc)
             return False, [f"Discord 回傳錯誤（{exc.status}），請稍後再試。"]

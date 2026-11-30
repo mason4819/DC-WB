@@ -3,7 +3,7 @@
 Rule for the /設定 panel (and every page in it):
   - The server owner and members with Administrator always may.
   - If the server has NOT set up a management list, members with Manage Server may too.
-  - If the server HAS a management list (/管理員), only the owner, Administrators, listed
+  - If the server HAS a management list (權限名單), only the owner, Administrators, listed
     members and members holding a listed role may. Manage Server alone is then not enough.
 Editing that list (the 權限名單 page) is limited to the owner and Administrators, so a listed
 member cannot add more people.

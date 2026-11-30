@@ -9,7 +9,7 @@ import config
 import database
 from panels.base import (DANGER, PRIMARY, SUCCESS, PanelModal, PanelView, go_home, make_button, on_off, reject, show)
 from panels.common import MessageModal, message_field, style_label
-from utils import assets_store
+from utils import assets_store, premium
 from utils import image as imaging
 from utils.formatter import render_message
 from utils.messaging import build_message_kwargs, channel_warnings
@@ -115,13 +115,13 @@ class WelcomeView(PanelView):
         await interaction.response.defer(ephemeral=True, thinking=True)
         settings = await database.get_settings("welcome", interaction.guild_id)
         member = interaction.user
-        text = render_message(settings["message"], member, interaction.guild)
+        text = render_message(await premium.welcome_text(interaction.guild_id, settings["message"]), member, interaction.guild)
         file = None
         if settings["image_enabled"]:
             png = await cog.render_image(member, settings)
             file = discord.File(io.BytesIO(png), filename="welcome.png") if png else None
-        kwargs = build_message_kwargs(member, text, bool(settings["use_embed"]),
-                                      imaging.theme_embed_colour(settings["theme"]), file)
+        colour = await premium.embed_colour(interaction.guild_id, imaging.theme_embed_colour(settings["theme"]))
+        kwargs = build_message_kwargs(member, text, bool(settings["use_embed"]), colour, file)
         await interaction.followup.send(ephemeral=True, **kwargs)
 
     async def _test(self, interaction: discord.Interaction) -> None:

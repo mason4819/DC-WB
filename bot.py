@@ -6,6 +6,7 @@ With Turso configured, run it on two hosts: only one connects to Discord at a ti
 (see ha.py). Without Turso it simply runs as a single bot.
 """
 import asyncio
+import gc
 import logging
 import signal
 import sys
@@ -26,12 +27,13 @@ from utils.access import AccessCheckFailed, NotAuthorized, NotOwnerOrAdmin
 
 log = logging.getLogger("welcomebot")
 
-# Load order = the order the slash commands are registered. The bot has only two commands:
-# /設定 (the settings panel, which also holds the back office) and /邀請. Cogs without commands
+# Load order = the order the slash commands are registered. The bot has three commands:
+# /設定 (the settings panel, which also holds the back office), /邀請 and /啟用 (licence key). Cogs without commands
 # can go anywhere.
 EXTENSIONS = (
     "cogs.settings",     # /設定
     "cogs.invite",       # /邀請
+    "cogs.premium",      # /啟用
     "cogs.welcome",
     "cogs.leave",
     "cogs.autorole",
@@ -212,6 +214,12 @@ def main() -> None:
 
     log.info("Welcome Bot %s starting", config.VERSION)
     discord.VoiceClient.warn_nacl = False  # voice is not used
+
+    # Less garbage-collector work on a small host: everything imported so far lives for the whole
+    # run, so move it out of the collector's sight, and collect young objects less often.
+    gc.collect()
+    gc.freeze()
+    gc.set_threshold(5000, 20, 20)
     try:
         message = asyncio.run(amain())
     except KeyboardInterrupt:

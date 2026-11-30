@@ -355,10 +355,12 @@ def _paste_outlined(canvas: Image.Image, text: str, font: ImageFont.FreeTypeFont
 # --- Public API ------------------------------------------------------------
 def build_welcome_image(avatar_bytes: Optional[bytes], display_name: str, server_name: str,
                         member_count: int, background: Union[Path, bytes, None] = None,
-                        alt_name: str = "", theme: str = DEFAULT_THEME) -> io.BytesIO:
+                        alt_name: str = "", theme: str = DEFAULT_THEME, title: str = "WELCOME",
+                        subtitle: str = "歡迎加入 {server}") -> io.BytesIO:
     """Render the welcome image and return it as an in-memory PNG.
 
     alt_name (the plain username) is used when the display name has no drawable characters.
+    title and subtitle are the two lines of text around the name; {server} in the subtitle is replaced.
     """
     colours = get_theme(theme)
     fg, muted = colours["fg"], colours["muted"]
@@ -380,14 +382,15 @@ def build_welcome_image(avatar_bytes: Optional[bytes], display_name: str, server
         draw = ImageDraw.Draw(canvas)
 
         # 3. Text block
-        _draw_line(draw, TEXT_X, 118, "WELCOME", True, 20, 20, muted, spacing=9)
+        _draw_line(draw, TEXT_X, 118, sanitize_text(title) or "WELCOME", True, 20, 12, muted, spacing=9)
 
         name = sanitize_text(display_name)
         if not _draw_line(draw, TEXT_X, 176, name, True, 60, 30, fg):
             _draw_line(draw, TEXT_X, 176, sanitize_text(alt_name) or "新成員", True, 60, 30, fg)
 
         server = sanitize_text(server_name) or "伺服器"
-        _draw_line(draw, TEXT_X, 262, f"歡迎加入 {server}", False, 28, 18, fg)
+        _draw_line(draw, TEXT_X, 262, sanitize_text(subtitle).replace("{server}", server) or f"歡迎加入 {server}",
+                   False, 28, 18, fg)
 
         # 4. Member number: small label and outlined digits on the right
         _draw_line(draw, NUMBER_CENTRE_X - 38, 150, "MEMBER", True, 16, 16, muted, spacing=7)

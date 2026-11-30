@@ -13,7 +13,7 @@ from discord.ext import commands
 import config
 import database
 from utils import image as imaging
-from utils import assets_store, remote
+from utils import assets_store, premium, remote
 import busywork
 from utils.formatter import render_message
 from utils.messaging import deliver, deliver_dm
@@ -52,8 +52,8 @@ class WelcomeCog(commands.Cog, name="Welcome"):
         mode = settings["delivery"]
         use_channel = mode in ("channel", "both") and bool(settings["channel_id"])
         use_dm = mode in ("dm", "both") and not member.bot
-        text = render_message(settings["message"], member, member.guild)
-        colour = imaging.theme_embed_colour(settings["theme"])
+        text = render_message(await premium.welcome_text(member.guild.id, settings["message"]), member, member.guild)
+        colour = await premium.embed_colour(member.guild.id, imaging.theme_embed_colour(settings["theme"]))
         use_embed = bool(settings["use_embed"])
 
         cache: dict = {}
@@ -95,13 +95,14 @@ class WelcomeCog(commands.Cog, name="Welcome"):
                 candidate = config.DATA_DIR / settings["background_path"]
                 background = candidate if candidate.is_file() else None
             theme = settings["theme"]
+            title, subtitle = await premium.image_texts(member.guild.id)
 
             buffer = None
             if remote.is_enabled():  # offload the drawing to the image worker if one is configured
                 png = await remote.render(
                     avatar_bytes, member.display_name, member.guild.name, member.guild.member_count or 0,
                     background.read_bytes() if background and not banner else None, member.name,
-                    banner=banner, theme=theme)
+                    banner=banner, theme=theme, title=title, subtitle=subtitle)
                 if png is not None:
                     buffer = io.BytesIO(png)
 
@@ -111,6 +112,7 @@ class WelcomeCog(commands.Cog, name="Welcome"):
                         buffer = await asyncio.to_thread(
                             imaging.build_welcome_image, avatar_bytes, member.display_name,
                             member.guild.name, member.guild.member_count or 0, background, member.name, theme,
+                            title, subtitle,
                         )
             return buffer.getvalue()
         except Exception:

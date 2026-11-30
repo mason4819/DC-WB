@@ -17,7 +17,7 @@ import database
 import ha
 from panels.base import (DANGER, PRIMARY, PanelModal, PanelView, go_home, make_button, reject,
                          require_bot_owner, short, show)
-from utils import assets_store, cmdsync, remote
+from utils import assets_store, cmdsync, premium, remote
 from utils import image as imaging
 from utils.sysinfo import memory_mb
 
@@ -145,6 +145,7 @@ class BackendHomeView(OwnerView):
         view.item("狀態圖", "畫出最近一段時間的折線圖", "查看", view._chart)
         view.item("讓出主機", "暫時把 Discord 連線交給另一台", "設定", view._handover)
         view.item("載入圖片", "更換「正在產生歡迎圖片」的圖", "開啟", view._loading)
+        view.item("序號管理", "產生、匯入序號，查看已啟用進階功能的伺服器", "開啟", view._keys)
         view.item("同步指令", "強制重新登錄斜線指令", "同步", view._sync)
         view.item("清除快取", "清掉記憶體裡的設定快取", "清除", view._clear_cache)
         view.divider()
@@ -171,6 +172,10 @@ class BackendHomeView(OwnerView):
     async def _loading(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()
         await self.go(interaction, await LoadingView.create(self.bot, self.opener))
+
+    async def _keys(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
+        await self.go(interaction, await KeysView.create(self.bot, self.opener))
 
     async def _sync(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -552,3 +557,129 @@ class LoadingView(OwnerView):
         await database.delete_asset("loading")
         await self.go(interaction, await LoadingView.create(self.bot, self.opener))
         await interaction.followup.send("已還原成內建的預設圖。", ephemeral=True)
+
+
+# ------------------------------------------------------------------- licence keys
+class GenerateModal(OwnerModal):
+    def __init__(self, page: "KeysView") -> None:
+        super().__init__("產生序號")
+        self.page = page
+        self.count = discord.ui.TextInput(default="5", required=True, max_length=2, placeholder="1 到 50")
+        self.add_item(discord.ui.Label(text="要產生幾組", description="1 到 50，產生後會直接存進資料庫", component=self.count))
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        text = self.count.value.strip()
+        if not text.isdigit() or not 1 <= int(text) <= 50:
+            await reject(interaction, "請輸入 1 到 50 之間的數字。")
+            return
+        await interaction.response.defer()
+        keys = list(dict.fromkeys(premium.generate_key() for _ in range(int(text))))
+        added = await database.add_keys(keys)
+        self.page.stop()
+        await show(interaction, await KeysView.create(self.page.bot, self.page.opener))
+        await interaction.followup.send(f"已產生並存入 {added} 組序號，只有這一次會顯示，請自己複製保存：\n```\n"
+                                        + "\n".join(keys) + "\n```", ephemeral=True)
+
+
+class ImportModal(OwnerModal):
+    def __init__(self, page: "KeysView") -> None:
+        super().__init__("匯入序號")
+        self.page = page
+        self.keys = discord.ui.TextInput(style=discord.TextStyle.paragraph, required=True, max_length=4000,
+                                         placeholder="XXXXXX-XXXXXX-XXXXXX-XXX")
+        self.add_item(discord.ui.Label(text="序號", description="每行一組，也可以用空白或逗號隔開", component=self.keys))
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        keys, bad = premium.extract_keys(self.keys.value)
+        if not keys:
+            await reject(interaction, "沒有找到格式正確的序號（XXXXXX-XXXXXX-XXXXXX-XXX）。")
+            return
+        await interaction.response.defer()
+        added = await database.add_keys(keys)
+        self.page.stop()
+        await show(interaction, await KeysView.create(self.page.bot, self.page.opener))
+        await interaction.followup.send(f"新增了 {added} 組序號；{len(keys) - added} 組已經存在，{bad} 段格式不符被略過。",
+                                        ephemeral=True)
+
+
+class KeysView(OwnerView):
+    @classmethod
+    async def create(cls, bot, opener: discord.Interaction) -> "KeysView":
+        view = cls(bot, opener)
+        unused = await database.count_keys()
+        guilds = await database.list_premium_guilds()
+        view.heading("序號管理", f"未使用的序號：{unused} 組　已啟用的伺服器：{len(guilds)} 個")
+        view.divider()
+        view.item("產生序號", "一次產生 1 到 50 組，直接存進資料庫", "產生", view._generate, style=PRIMARY)
+        view.item("匯入序號", "貼上已經準備好的序號", "匯入", view._import)
+        view.item("已啟用的伺服器", "查看，或取消某個伺服器的進階功能", "查看", view._guilds)
+        view.divider()
+        view.buttons(make_button("返回後臺", view.back_to_backend))
+        view.text("序號被使用的瞬間就會從資料庫刪除。也可以自己直接把序號寫進資料庫的 license_keys 資料表。")
+        view.footer()
+        return view
+
+    async def _generate(self, interaction: discord.Interaction) -> None:
+        await interaction.response.send_modal(GenerateModal(self))
+
+    async def _import(self, interaction: discord.Interaction) -> None:
+        await interaction.response.send_modal(ImportModal(self))
+
+    async def _guilds(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
+        await self.go(interaction, await PremiumGuildsView.create(self.bot, self.opener))
+
+
+class PremiumGuildsView(OwnerView):
+    @classmethod
+    async def create(cls, bot, opener: discord.Interaction, selected: Optional[int] = None) -> "PremiumGuildsView":
+        view = cls(bot, opener)
+        rows = await database.list_premium_guilds()
+        shown = rows[:PAGE_SIZE]
+        view.rows = {row["guild_id"]: row for row in rows}
+        view.heading(f"已啟用進階功能的伺服器（{len(rows)}）")
+        view.divider()
+        lines = []
+        for row in shown:
+            guild = bot.get_guild(row["guild_id"])
+            name = short(guild.name, 30) if guild else "機器人不在這裡"
+            lines.append(f"**{name}**　`{row['guild_id']}`\n啟用：<t:{row['activated_at']}:D>　由 <@{row['activated_by']}>　序號尾碼 {row['key_tail']}")
+        view.text("\n\n".join(lines) if lines else "目前沒有。")
+        if len(rows) > len(shown):
+            view.text(f"還有 {len(rows) - len(shown)} 個沒有列出。")
+        if selected is not None and selected in view.rows:
+            view.divider()
+            view.text(f"確定要取消 `{selected}` 的進階功能嗎？序號不會恢復，需要重新取得新的序號才能再啟用。")
+            view.buttons(make_button("確認取消啟用", view._confirm(selected), style=DANGER),
+                         make_button("不取消", view._back_to_list))
+        else:
+            if shown:
+                view.menu = discord.ui.Select(placeholder="選擇要取消啟用的伺服器", options=[
+                    discord.SelectOption(label=short((bot.get_guild(r["guild_id"]).name if bot.get_guild(r["guild_id"]) else "（機器人不在這裡）"), 100),
+                                         value=str(r["guild_id"]), description=f"ID {r['guild_id']}") for r in shown])
+                view.menu.callback = view._pick
+                view.select(view.menu)
+            view.divider()
+            view.buttons(make_button("返回序號管理", view._back_to_keys))
+        view.footer()
+        return view
+
+    async def _pick(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
+        await self.go(interaction, await PremiumGuildsView.create(self.bot, self.opener, int(self.menu.values[0])))
+
+    def _confirm(self, guild_id: int):
+        async def callback(interaction: discord.Interaction) -> None:
+            await interaction.response.defer()
+            await database.revoke_premium(guild_id)
+            await self.go(interaction, await PremiumGuildsView.create(self.bot, self.opener))
+            await interaction.followup.send(f"已取消 `{guild_id}` 的進階功能。", ephemeral=True)
+        return callback
+
+    async def _back_to_list(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
+        await self.go(interaction, await PremiumGuildsView.create(self.bot, self.opener))
+
+    async def _back_to_keys(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
+        await self.go(interaction, await KeysView.create(self.bot, self.opener))

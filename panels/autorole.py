@@ -3,6 +3,7 @@ import discord
 
 import database
 from panels.base import DANGER, SUCCESS, PanelView, go_home, make_button, on_off, reject
+from utils import premium
 from utils.messaging import get_bot_member, role_problem
 
 
@@ -26,18 +27,19 @@ class AutoRoleView(PanelView):
         guild = opener.guild
         view.settings = s = await database.get_settings("autorole", opener.guild_id)
         view.role_ids = ids = await database.get_autoroles(opener.guild_id)
+        view.limit = limit = await premium.autorole_limit(opener.guild_id)
         view.heading("自動身分組", "新成員加入時自動取得的身分組")
         view.divider()
         view.item("狀態", on_off(s["enabled"]), "停用" if s["enabled"] else "啟用", view._toggle,
                   style=DANGER if s["enabled"] else SUCCESS)
         listing = "\n".join(f"- {guild.get_role(i).mention}" if guild.get_role(i) else f"- 已不存在 `{i}`" for i in ids)
-        view.item(f"身分組（{len(ids)}/{database.MAX_AUTOROLES}）", listing or "尚未選擇", "清空名單", view._clear,
+        view.item(f"身分組（{len(ids)}/{limit}）", listing or "尚未選擇", "清空名單", view._clear,
                   disabled=not ids)
         view.divider()
 
         existing = [guild.get_role(i) for i in ids if guild.get_role(i) is not None]
         view.menu = discord.ui.RoleSelect(placeholder="選擇新成員自動取得的身分組", min_values=0,
-                                          max_values=database.MAX_AUTOROLES, default_values=existing)
+                                          max_values=limit, default_values=existing)
         view.menu.callback = view._pick
         view.select(view.menu)
         view.divider()
@@ -54,7 +56,7 @@ class AutoRoleView(PanelView):
         await interaction.response.defer()
         usable = [role for role in self.menu.values if not (role.is_default() or role.managed)]
         skipped = [role.mention for role in self.menu.values if role.is_default() or role.managed]
-        await database.set_autoroles(interaction.guild_id, [role.id for role in usable])
+        await database.set_autoroles(interaction.guild_id, [role.id for role in usable], self.limit)
         await database.update_settings("autorole", interaction.guild_id, enabled=int(bool(usable)))
         await self.go(interaction, await AutoRoleView.create(self.bot, self.opener))
         if skipped:
