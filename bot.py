@@ -22,7 +22,7 @@ import busywork
 import database
 import ha
 import webapp
-from utils import cmdsync, remote
+from utils import ai, cmdsync, remote
 from utils.access import AccessCheckFailed, NotAuthorized, NotOwnerOrAdmin
 
 log = logging.getLogger("welcomebot")
@@ -35,6 +35,7 @@ EXTENSIONS = (
     "cogs.invite",       # /邀請
     "cogs.premium",      # /啟用
     "cogs.welcome",
+    "cogs.chat",
     "cogs.leave",
     "cogs.autorole",
     "cogs.monitor",
@@ -87,6 +88,11 @@ class WelcomeBot(commands.Bot):
         intents = discord.Intents.none()
         intents.guilds = True
         intents.members = True
+        if config.AI_ENABLED:
+            # Needed to see "@bot" and private messages. Not privileged, no Developer Portal switch.
+            # cogs/chat.py throws away every message event that does not concern the bot.
+            intents.guild_messages = True
+            intents.dm_messages = True
         super().__init__(
             command_prefix=commands.when_mentioned,   # no prefix commands, slash only
             intents=intents,
@@ -98,6 +104,10 @@ class WelcomeBot(commands.Bot):
             allowed_mentions=discord.AllowedMentions.none(),
             owner_ids=set(config.OWNER_IDS) or None,   # empty = use the application's owner
         )
+
+    async def on_message(self, message: discord.Message) -> None:
+        """No prefix commands: the default would log an error for every "@bot something" message."""
+        return
 
     async def run_until_closed(self) -> None:
         """Connect to Discord and stay connected until close() is called."""
@@ -194,6 +204,7 @@ async def amain() -> Optional[str]:
             task.cancel()
         await asyncio.gather(*helpers, return_exceptions=True)
         await webapp.stop(runner)
+        await ai.close()
         await remote.close()
         await database.close()
     return message

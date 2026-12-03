@@ -15,7 +15,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Version: the whole number is bumped for important updates, the decimal for small ones (V2.1 -> V2.2 -> V3.0).
 # This is the only place to change it; see CHANGELOG.md.
-VERSION = "3.0"
+VERSION = "V5.0"
 
 STARTED_AT = time.time()  # roughly when this process started (for the uptime display)
 
@@ -109,6 +109,18 @@ CHART_MINUTES = min(max(_env_int("CHART_MINUTES", 60), 10), 720)      # how far 
 MONITOR_POST_EVERY = max(_env_int("MONITOR_POST_EVERY", 4), 1)        # redraw + edit the chart every N samples (4 = every 2 min)
 MONITOR_WRITE_EVERY = max(_env_int("MONITOR_WRITE_EVERY", 10), 1)     # save samples to the database in one batch every N samples
 METRIC_RETENTION_HOURS = 24              # older samples are deleted from the database
+
+# --- AI chat (cogs/chat.py) -----------------------------------------------------
+# When the bot is @mentioned (not @everyone) or sent a private message, it answers in a bored,
+# cheeky tone using the Groq API. Without GROQ_API_KEY the feature is off and the bot does not
+# even subscribe to message events.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+AI_ENABLED = bool(GROQ_API_KEY) and os.getenv("AI_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+AI_MODEL = os.getenv("AI_MODEL", "").strip() or "openai/gpt-oss-20b"
+AI_DAILY_LIMIT = max(_env_int("AI_DAILY_LIMIT", 20), 1)               # replies per person per day (Taiwan time)
+AI_GLOBAL_DAILY_LIMIT = max(_env_int("AI_GLOBAL_DAILY_LIMIT", 0), 0)  # replies per day over everyone, 0 = no cap
+AI_COOLDOWN_SECONDS = max(_env_int("AI_COOLDOWN_SECONDS", 5), 1)      # minimum gap between two replies to the same person
+AI_SYSTEM_PROMPT = os.getenv("AI_SYSTEM_PROMPT", "").strip()          # optional: replaces the built-in personality text
 
 # --- Public status page ---------------------------------------------------------
 # The website reads GET /status from the browser, so that answer carries a CORS header for the

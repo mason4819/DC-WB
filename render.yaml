@@ -26,6 +26,8 @@ services:
         value: render
       - key: PEER_URL
         sync: false             # failover: public URL of the other host
+      - key: GROQ_API_KEY
+        sync: false             # optional: Groq API key for the AI chat (no key = feature off)
       - key: OWNER_IDS
         sync: false             # your Discord user ID (back office)
       - key: IMAGE_WORKER_URL

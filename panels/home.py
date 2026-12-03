@@ -7,6 +7,7 @@ from panels.access import AccessView
 from panels.autorole import AutoRoleView, role_problems
 from panels.base import PRIMARY, SECONDARY, PanelView, make_button, on_off, require_bot_owner, short
 from panels.common import style_label
+from panels.chat import ChatView
 from panels.leave import LeaveView
 from panels.premium import PremiumView
 from utils import premium
@@ -68,6 +69,9 @@ class HomeView(PanelView):
         active = await database.is_premium(guild.id)
         view.item("進階功能", "已啟用，可以自訂更多項目" if active else "尚未啟用，用序號啟用",
                   "設定" if active else "啟用", view._open(PremiumView), style=PRIMARY if not active else SECONDARY)
+        if config.AI_ENABLED:
+            chat_on = await database.ai_guild_enabled(guild.id)
+            view.item("聊天功能", on_off(chat_on) + "：被標記時用厭世語氣回話", "設定", view._open(ChatView))
         view.item("後臺", "機器人擁有者專用", "進入", view._backend)
         view.divider()
         view.notes(problems, "發現的問題")

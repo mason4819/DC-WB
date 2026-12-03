@@ -17,7 +17,7 @@ import database
 import ha
 from panels.base import (DANGER, PRIMARY, PanelModal, PanelView, go_home, make_button, reject,
                          require_bot_owner, short, show)
-from utils import assets_store, cmdsync, premium, remote
+from utils import ai, assets_store, cmdsync, premium, remote
 from utils import image as imaging
 from utils.sysinfo import memory_mb
 
@@ -97,6 +97,13 @@ async def status_blocks(bot) -> list[str]:
         f"**Discord**\n延遲：{bot.latency * 1000:.0f} ms　伺服器：{len(guilds)}"
         f"　成員總數：{sum(g.member_count or 0 for g in guilds)}",
     ]
+    if config.AI_ENABLED:
+        try:
+            used = await database.ai_used(ai.today(), 0)
+            blocks.append(f"**聊天（{config.AI_MODEL}）**\n今天已回覆 {used} 次"
+                          f"（每人每天上限 {config.AI_DAILY_LIMIT}" + (f"，全部合計上限 {config.AI_GLOBAL_DAILY_LIMIT}" if config.AI_GLOBAL_DAILY_LIMIT else "") + "）")
+        except database.DatabaseError:
+            blocks.append("**聊天**\n讀取失敗")
     if config.PEER_URL:
         if ha.peer["checked"] is None:           # the heartbeat has not run yet: look once now
             info = await remote.check_peer()

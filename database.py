@@ -98,6 +98,16 @@ SCHEMA_STATEMENTS = [
         members INTEGER,
         PRIMARY KEY (ts, host)
     )""",
+    """CREATE TABLE IF NOT EXISTS ai_usage (
+        day     TEXT    NOT NULL,
+        user_id INTEGER NOT NULL,
+        count   INTEGER NOT NULL,
+        PRIMARY KEY (day, user_id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS ai_settings (
+        guild_id INTEGER PRIMARY KEY,
+        enabled  INTEGER NOT NULL DEFAULT 0
+    )""",
     """CREATE TABLE IF NOT EXISTS license_keys (
         key        TEXT PRIMARY KEY,
         created_at INTEGER NOT NULL
@@ -487,7 +497,7 @@ async def peek_settings(kind: str, guild_id: int) -> Optional[dict[str, Any]]:
 async def delete_guild_data(guild_id: int) -> None:
     """Remove everything stored for a server (settings, management list)."""
     tables = ("access_list", "welcome_settings", "leave_settings", "autorole_settings", "autorole_roles", "custom_backgrounds",
-              "role_swap_state", "premium_settings", "guild_settings")
+              "role_swap_state", "premium_settings", "ai_settings", "guild_settings")
     await _backend.run([(f"DELETE FROM {table} WHERE guild_id = ?", (guild_id,)) for table in tables])
     for key in [key for key in _cache if key[1] == guild_id]:
         _cache.pop(key, None)
@@ -784,3 +794,62 @@ async def update_premium_settings(guild_id: int, **fields) -> None:
                          (guild_id, current["image_title"], current["image_subtitle"], current["embed_colour"],
                           json.dumps(current["extra_messages"], ensure_ascii=False)))])
     _cache[("premium_settings", guild_id)] = current
+
+
+# ------------------------------------------------------------------------ AI chat
+async def ai_guild_enabled(guild_id: int) -> bool:
+    """Has this server's admin switched the chat feature on? Off by default. Read once, then from memory."""
+    key = ("ai_guild", guild_id)
+    cached = _cache.get(key)
+    if cached is None:
+        rows = (await _backend.run([("SELECT enabled FROM ai_settings WHERE guild_id = ?", (guild_id,))]))[0]
+        cached = {"on": bool(rows and rows[0]["enabled"])}
+        if len(_cache) >= _CACHE_LIMIT:
+            _cache.clear()
+        _cache[key] = cached
+    return cached["on"]
+
+
+async def set_ai_guild_enabled(guild_id: int, enabled: bool) -> None:
+    await _backend.run([("INSERT OR REPLACE INTO ai_settings (guild_id, enabled) VALUES (?, ?)", (guild_id, int(enabled)))])
+    _cache[("ai_guild", guild_id)] = {"on": bool(enabled)}
+
+
+async def ai_used(day: str, user_id: int) -> int:
+    """How many chat replies this person (user_id 0 = everyone together) has had on this day."""
+    key = ("ai_used", day, user_id)
+    cached = _cache.get(key)
+    if cached is None:
+        rows = (await _backend.run([("SELECT count FROM ai_usage WHERE day = ? AND user_id = ?", (day, user_id))]))[0]
+        cached = {"n": rows[0]["count"] if rows else 0}
+        if len(_cache) >= _CACHE_LIMIT:
+            _cache.clear()
+        _cache[key] = cached
+    return cached["n"]
+
+
+_AI_COUNT_SQL = ("INSERT INTO ai_usage (day, user_id, count) VALUES (?, ?, 1) "
+                 "ON CONFLICT(day, user_id) DO UPDATE SET count = count + 1 RETURNING count")
+
+
+async def ai_reserve(day: str, user_id: int) -> tuple[int, int]:
+    """Count one reply for this person and for everyone together. Returns (person's count, everyone's count)."""
+    rows = await _backend.run([(_AI_COUNT_SQL, (day, user_id)), (_AI_COUNT_SQL, (day, 0))])
+    person, total = rows[0][0]["count"], rows[1][0]["count"]
+    _cache[("ai_used", day, user_id)] = {"n": person}
+    _cache[("ai_used", day, 0)] = {"n": total}
+    return person, total
+
+
+async def ai_refund(day: str, user_id: int) -> None:
+    """Take back one counted reply (the AI did not answer after all)."""
+    await _backend.run([("UPDATE ai_usage SET count = MAX(count - 1, 0) WHERE day = ? AND user_id IN (?, 0)", (day, user_id))])
+    for who in (user_id, 0):
+        cached = _cache.get(("ai_used", day, who))
+        if cached:
+            cached["n"] = max(cached["n"] - 1, 0)
+
+
+async def ai_cleanup(keep_from_day: str) -> None:
+    """Forget the counts of days before keep_from_day (the table never grows)."""
+    await _backend.run([("DELETE FROM ai_usage WHERE day < ?", (keep_from_day,))])
