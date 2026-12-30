@@ -38,8 +38,6 @@ EXTENSIONS = (
     "cogs.chat",
     "cogs.leave",
     "cogs.autorole",
-    "cogs.monitor",
-    "cogs.status",
     "cogs.roleswap",
     "cogs.guildguard",
 )

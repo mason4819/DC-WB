@@ -1,11 +1,10 @@
 """Back office pages of the /設定 panel. Only the user IDs in OWNER_IDS may use them.
 
 Every page checks that again on every click, so even a stale or shared panel cannot be used by
-anyone else. Pages: status (home), servers, block list, status chart, hand the connection to
+anyone else. Pages: status (home), servers, block list, hand the connection to
 the other host, the loading image, sync commands, clear cache.
 """
 import asyncio
-import io
 import logging
 import time
 from typing import Callable, Optional
@@ -149,7 +148,6 @@ class BackendHomeView(OwnerView):
         view.divider()
         view.item("伺服器", "查看所在的伺服器，離開或封鎖", "開啟", view._servers, style=PRIMARY)
         view.item("封鎖名單", "查看、新增、解除封鎖", "開啟", view._blocklist)
-        view.item("狀態圖", "畫出最近一段時間的折線圖", "查看", view._chart)
         view.item("讓出主機", "暫時把 Discord 連線交給另一台", "設定", view._handover)
         view.item("載入圖片", "更換「正在產生歡迎圖片」的圖", "開啟", view._loading)
         view.item("序號管理", "產生、匯入序號，查看已啟用進階功能的伺服器", "開啟", view._keys)
@@ -169,9 +167,6 @@ class BackendHomeView(OwnerView):
     async def _blocklist(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()
         await self.go(interaction, await BlockView.create(self.bot, self.opener))
-
-    async def _chart(self, interaction: discord.Interaction) -> None:
-        await interaction.response.send_modal(ChartModal(self.bot))
 
     async def _handover(self, interaction: discord.Interaction) -> None:
         await interaction.response.send_modal(HandoverModal())
@@ -207,32 +202,6 @@ class BackendHomeView(OwnerView):
         await go_home(self, interaction)
 
 
-# ------------------------------------------------------------------ status chart
-class ChartModal(OwnerModal):
-    def __init__(self, bot) -> None:
-        super().__init__("狀態圖")
-        self.bot = bot
-        self.minutes = discord.ui.TextInput(default="60", required=True, max_length=4, placeholder="10 到 1440")
-        self.add_item(discord.ui.Label(text="要看最近幾分鐘", description="10 到 1440", component=self.minutes))
-
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        text = self.minutes.value.strip()
-        if not text.isdigit() or not 10 <= int(text) <= 1440:
-            await reject(interaction, "請輸入 10 到 1440 之間的數字。")
-            return
-        minutes = int(text)
-        monitor = self.bot.get_cog("Monitor")
-        if monitor is None or not config.MONITOR_ENABLED:
-            await reject(interaction, "狀態監控目前是關閉的（環境變數 MONITOR=false）。")
-            return
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        png = await monitor.chart_png(minutes)
-        if png is None:
-            await interaction.followup.send("資料還不夠，每 30 秒記錄一次，請稍等一分鐘再試。", ephemeral=True)
-            return
-        await interaction.followup.send(
-            f"最近 {minutes} 分鐘（共 {len(monitor.samples)} 筆紀錄，保留 {config.METRIC_RETENTION_HOURS} 小時）",
-            file=discord.File(io.BytesIO(png), filename="status.png"), ephemeral=True)
 
 
 # ------------------------------------------------------------------------ handover

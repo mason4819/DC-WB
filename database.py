@@ -88,16 +88,6 @@ SCHEMA_STATEMENTS = [
         role_id  INTEGER NOT NULL,
         PRIMARY KEY (guild_id, role_id)
     )""",
-    """CREATE TABLE IF NOT EXISTS bot_metrics (
-        ts      INTEGER NOT NULL,
-        host    TEXT    NOT NULL,
-        latency REAL,
-        memory  REAL,
-        cpu     REAL,
-        guilds  INTEGER,
-        members INTEGER,
-        PRIMARY KEY (ts, host)
-    )""",
     """CREATE TABLE IF NOT EXISTS ai_usage (
         day     TEXT    NOT NULL,
         user_id INTEGER NOT NULL,
@@ -283,6 +273,10 @@ async def init_db() -> None:
         _backend = _LocalBackend()
     config.CUSTOM_BACKGROUND_DIR.mkdir(parents=True, exist_ok=True)
     await _backend.run([(sql, ()) for sql in SCHEMA_STATEMENTS])
+    await _backend.run([
+        ("DROP TABLE IF EXISTS bot_metrics", ()),
+        ("DELETE FROM app_assets WHERE name = ?", ("status_message",)),
+    ])
     await _migrate()
     log.info("Database ready (%s)", _backend.name)
 
@@ -637,32 +631,6 @@ async def set_autoroles(guild_id: int, role_ids: list[int], limit: int = MAX_AUT
     statements += [("INSERT INTO autorole_roles (guild_id, role_id) VALUES (?, ?)", (guild_id, rid)) for rid in unique]
     await _backend.run(statements)
     _cache[("autoroles", guild_id)] = {"ids": unique}
-
-
-# ------------------------------------------------------------ bot metrics (for the status chart)
-async def add_metric(ts: int, host: str, latency: Optional[float], memory: Optional[float],
-                     cpu: Optional[float], guilds: int, members: int) -> None:
-    await _backend.run([("INSERT OR REPLACE INTO bot_metrics (ts, host, latency, memory, cpu, guilds, members) "
-                         "VALUES (?, ?, ?, ?, ?, ?, ?)", (ts, host, latency, memory, cpu, guilds, members))])
-
-
-async def load_metrics(since_ts: int) -> list[dict]:
-    return (await _backend.run([("SELECT ts, host, latency, memory, cpu, guilds, members FROM bot_metrics "
-                                 "WHERE ts >= ? ORDER BY ts", (since_ts,))]))[0]
-
-
-async def prune_metrics(before_ts: int) -> None:
-    await _backend.run([("DELETE FROM bot_metrics WHERE ts < ?", (before_ts,))])
-
-
-async def add_metrics(rows: list[dict]) -> None:
-    """Save several samples in ONE request (one round trip instead of one per sample)."""
-    if not rows:
-        return
-    await _backend.run([("INSERT OR REPLACE INTO bot_metrics (ts, host, latency, memory, cpu, guilds, members) "
-                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                         (r["ts"], r["host"], r["latency"], r["memory"], r["cpu"], r["guilds"], r["members"]))
-                        for r in rows])
 
 
 # ------------------------------------------------------------ role swap (cogs/roleswap.py)

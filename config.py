@@ -94,21 +94,9 @@ LOADING_MAX_FRAMES = 40
 LOADING_MAX_PIXELS = 6_000_000                          # it is shrunk to 240 px anyway, so no need for more
 LOADING_MAX_BYTES = 2 * 1024 * 1024                     # what is kept in the database
 
-# --- Bot status monitor (cogs/monitor.py) -----------------------------------
 def _env_int(name: str, default: int) -> int:
     value = os.getenv(name, "").strip()
     return int(value) if value.isdigit() else default
-
-
-MONITOR_ENABLED = os.getenv("MONITOR", "true").strip().lower() in {"1", "true", "yes", "on"}
-MONITOR_INTERVAL = 30                    # seconds between samples (kept in memory, costs almost nothing)
-# Where the status chart is posted (one message that is edited, not a new message every time).
-STATUS_GUILD_ID = _env_int("STATUS_GUILD_ID", 1568243245777944617)
-STATUS_CHANNEL_ID = _env_int("STATUS_CHANNEL_ID", 1568248329240842291)
-CHART_MINUTES = min(max(_env_int("CHART_MINUTES", 60), 10), 720)      # how far back the chart shows
-MONITOR_POST_EVERY = max(_env_int("MONITOR_POST_EVERY", 4), 1)        # redraw + edit the chart every N samples (4 = every 2 min)
-MONITOR_WRITE_EVERY = max(_env_int("MONITOR_WRITE_EVERY", 10), 1)     # save samples to the database in one batch every N samples
-METRIC_RETENTION_HOURS = 24              # older samples are deleted from the database
 
 # --- AI chat (cogs/chat.py) -----------------------------------------------------
 # When the bot is @mentioned (not @everyone) or sent a private message, it answers in a bored,
@@ -126,9 +114,6 @@ AI_SYSTEM_PROMPT = os.getenv("AI_SYSTEM_PROMPT", "").strip()          # optional
 # The website reads GET /status from the browser, so that answer carries a CORS header for the
 # site. Set STATUS_ALLOW_ORIGIN to "*" to allow any site, or to an empty value to switch it off.
 STATUS_ALLOW_ORIGIN = os.getenv("STATUS_ALLOW_ORIGIN", "https://mason4819.github.io").strip()
-
-# --- Rotating bot status (cogs/status.py) -------------------------------------
-STATUS_INTERVAL = max(_env_int("STATUS_INTERVAL", 30), 5)              # seconds between presence changes (Discord allows 5 at the fastest)
 
 # --- Role swap rule (cogs/roleswap.py) ------------------------------------------
 # In this server: when a member LOSES the watch role the bot gives them the replacement role;
