@@ -33,7 +33,7 @@
 13. [特定伺服器規則：身分組互換](#13-特定伺服器規則身分組互換)
 14. [狀態監控、輪播狀態與網站服務狀態](#14-狀態監控輪播狀態與網站服務狀態)
 15. [部署指南（從零開始）](#15-部署指南從零開始)
-16. [雙主機備援（Render ⇄ Wispbyte）](#16-雙主機備援render--wispbyte)
+16. [雙主機備援（Abasthan ⇄ Wispbyte）](#16-雙主機備援abasthan--wispbyte)
 17. [環境變數大全](#17-環境變數大全)
 18. [效能與資源設計](#18-效能與資源設計)
 19. [專案結構、資料庫與開發說明](#19-專案結構資料庫與開發說明)
@@ -60,7 +60,7 @@
 | 進階功能 | 用一次性序號啟用：自訂圖片文字、嵌入顏色、隨機歡迎詞、更多身分組 | `/啟用`、`/設定` → 進階功能 |
 | 邀請訊息 | 在頻道發送機器人邀請卡片，不是回覆、不留痕跡 | `/邀請` |
 | 後臺 | 擁有者專用：伺服器管理、封鎖、序號管理等 | `/設定` → 後臺 |
-| 雙主機備援 | Render 與 Wispbyte 輪流值班，一台掛掉另一台自動接手 | 環境變數 |
+| 雙主機備援 | Abasthan 與 Wispbyte 輪流值班，一台掛掉另一台自動接手 | 環境變數 |
 | 網站服務狀態 | 官方網站即時顯示兩台主機是否上線 | 網站 + `/status` |
 
 ### 1.2 設計原則
@@ -558,7 +558,7 @@ VALUES ('ABC123-DEF456-GHI789-JKL', strftime('%s', 'now'));
 | `GET /status` | 回覆 JSON：主機名稱、版本、角色（`leader` 使用中／`standby` 待命／`standalone` 單機）、對方主機最近一次檢查的結果（是否上線、持續多久、上次檢查時間、名稱與角色）。**不含任何密鑰或設定** |
 | `POST /render` | 兩台主機互相畫圖用，需要簽章，外人無法使用 |
 
-官方網站的「服務狀態」區塊會用瀏覽器讀取 Render 的 `/status`，並取得 Wispbyte 的狀態（Wispbyte 是 `http://`，而網站是 `https://`，瀏覽器會擋住直接連線，所以由 Render 轉報；Render 沒回應時顯示「無法確認」）。因此 `/status` 會附上跨來源標頭，預設只允許 `https://mason4819.github.io`，可用 `STATUS_ALLOW_ORIGIN` 調整（`*` 允許所有網站，留空則關閉）。
+官方網站的「服務狀態」區塊會用瀏覽器讀取 Abasthan 的 `/status`，並取得 Wispbyte 的狀態（Wispbyte 是 `http://`，而網站是 `https://`，瀏覽器會擋住直接連線，所以由 Abasthan 轉報；Abasthan 沒回應時顯示「無法確認」）。因此 `/status` 會附上跨來源標頭，預設只允許 `https://mason4819.github.io`，可用 `STATUS_ALLOW_ORIGIN` 調整（`*` 允許所有網站，留空則關閉）。
 
 ---
 
@@ -620,11 +620,11 @@ python bot.py
 - [ ] 歡迎系統選好頻道並啟用，按「測試」收到歡迎訊息。
 - [ ] 首頁的「需要注意」沒有紅旗（權限、身分組順序都正確）。
 - [ ] 你的帳號按「後臺」能進入；用另一個帳號按會看到錯誤。
-- [ ] （部署在 Render）開啟 `https://你的網址/health` 顯示 `OK`；開啟 `/status` 顯示 JSON。
+- [ ] （部署在 Abasthan）開啟 `https://你的網址/health` 顯示 `OK`；開啟 `/status` 顯示 JSON。
 
-### 15.6 部署到 Render + UptimeRobot + GitHub
+### 15.6 部署到 Abasthan + GitHub
 
-**流程**：程式碼放 GitHub → Render 自動部署 → UptimeRobot 定時 ping 保持喚醒。
+**流程**：程式碼放 GitHub → Abasthan 自動部署。
 
 1. **上傳到 GitHub**（`.env` 已被 `.gitignore` 排除，**建議使用 Private 儲存庫**）：
    ```bash
@@ -633,11 +633,9 @@ python bot.py
    git remote add origin https://github.com/你的帳號/WelcomeBot.git
    git push -u origin main
    ```
-2. **Render**：Dashboard → **New → Blueprint** → 選該儲存庫（讀取 `render.yaml`）。或手動建立 **Web Service**：Build `pip install -r requirements.txt`、Start `python bot.py`、Plan Free。在 **Environment** 填 `DISCORD_TOKEN`（必填）、`OWNER_IDS` 與 `PYTHON_VERSION=3.11.9`。
-3. 部署完成後複製網址（例如 `https://xxx.onrender.com`），開啟 `/health` 應顯示 `OK`。
-4. **UptimeRobot**：Add New Monitor → **HTTP(s)** → URL 填 `https://xxx.onrender.com/health` → 間隔 5 分鐘。Render 免費版閒置 15 分鐘會休眠，5 分鐘一次的 ping 可避免休眠。
-
-> **Render 免費版的磁碟會在每次重新部署時清空。** 只用本機 SQLite 時，`bot.db` 會跟著消失，所有設定（包含進階功能的啟用紀錄與尚未使用的序號）都會不見。解法是改用下一節的 **Turso**（免費）；或使用付費方案加 Persistent Disk（在 `render.yaml` 取消註解 `disk` 與 `DATA_DIR=/var/data`）。**使用進階功能序號時，強烈建議使用 Turso。**
+2. **Abasthan**：Dashboard → Create App → Web Service → 選擇儲存庫。Build Command 填 `pip install -r requirements.txt`；Start Command 填 `python bot.py`；Python 選 3.11 或 3.12。
+3. 在 Environment 填 `DISCORD_TOKEN`（必填）、`OWNER_IDS`，並設定 `PORT=8080` 或 `AB_LIVE_PORT=8080`。
+4. 部署完成後複製網址，開啟 `/health` 應顯示 `OK`，開啟 `/status` 應顯示 JSON。
 
 ### 15.7 部署到 Abasthan
 
@@ -672,7 +670,7 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 | `TURSO_DATABASE_URL` | `libsql://welcomebot-你的帳號.turso.io` |
 | `TURSO_AUTH_TOKEN` | 剛剛產生的 Token（需保密） |
 
-存檔後（Render 會自動重新部署），記錄看到 `Database ready (Turso)` 就代表成功；資料表自動建立。
+存檔後（Abasthan 會自動重新部署），記錄看到 `Database ready (Turso)` 就代表成功；資料表自動建立。
 
 **注意**：Token 跟 Discord Token 一樣，不要放進 GitHub 或截圖，外流時到 Turso 重新產生並更新環境變數。Turso 暫時連不上時，面板會提示「資料庫目前無法使用」，已讀取過的設定仍可繼續發送歡迎訊息，機器人不會崩潰。
 
@@ -692,17 +690,17 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 
 ---
 
-## 16. 雙主機備援（Render ⇄ Wispbyte）
+## 16. 雙主機備援（Abasthan ⇄ Wispbyte）
 
-**目標**：兩台主機都跑完整的機器人。平常只有一台連 Discord（使用中），另一台待命；使用中的那台掛掉，不管是 Render 還是 Wispbyte，待命的那台會自動接手。
+**目標**：兩台主機都跑完整的機器人。平常只有一台連 Discord（使用中），另一台待命；使用中的那台掛掉，不管是 Abasthan 還是 Wispbyte，待命的那台會自動接手。
 
 ### 16.1 運作原理
 
 - 兩台共用同一個 Turso 資料庫，裡面有一筆**租約**記錄現在誰是使用中。租約每 **10 秒**續約一次，**45 秒**沒續就視為失效。
 - 使用中的主機如果連續 **30 秒**確認不了租約（例如連不上資料庫），會**自己先**斷開 Discord，確保另一台接手時不會同時有兩個機器人在回應，避免重複發歡迎訊息。我用模擬測試驗證過：主機掛掉、關機、資料庫斷線、程式崩潰、手動讓出時，都沒有出現兩台同時在線的時刻。
-- 正常關機或重新部署（Render 收到 SIGTERM）會立刻釋放租約，約 **10 秒**內換手；突然斷線約需 **45 到 60 秒**。這段空窗期加入或離開的成員不會收到訊息。程式崩潰後會冷卻 30 秒再重試。
+- 正常關機或重新部署（Abasthan 收到 SIGTERM）會立刻釋放租約，約 **10 秒**內換手；突然斷線約需 **45 到 60 秒**。這段空窗期加入或離開的成員不會收到訊息。程式崩潰後會冷卻 30 秒再重試。
 - 待命的主機仍然運作網頁服務：使用中的主機會把畫歡迎圖片的工作交給它（`/render`，用 HMAC 簽章驗證、60 秒內有效），它連不上就改在本機畫，並暫停分擔 60 秒。
-- 兩台會互相檢查對方的 `/health`：**對方沒回應時每 1 分鐘**，**兩台都活著時每 5 分鐘**。這個 ping 也會叫醒睡著的 Render 免費服務。**UptimeRobot 仍建議保留**，因為 Wispbyte 掛掉時需要有人叫醒 Render。
+- 兩台會互相檢查對方的 `/health`：**對方沒回應時每 1 分鐘**，**兩台都活著時每 5 分鐘**。
 - 換手後，新的使用中主機會先清掉記憶體快取，避免用到過期的設定。
 
 **需求**：必須使用 Turso。**沒有設定 Turso 時絕對不要在兩台主機同時執行**，會重複回應。兩台主機都要上傳整個專案資料夾並執行 `python bot.py`。
@@ -710,15 +708,15 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 ### 16.2 設定步驟
 
 1. 產生共用密鑰（只用在兩台主機互相呼叫畫圖）：`python -c "import secrets; print(secrets.token_hex(32))"`。
-2. **Render → Environment**：
+2. **Abasthan → Environment**：
 
 | Key | Value |
 | --- | --- |
 | `DISCORD_TOKEN` | 機器人 Token |
 | `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | 與 Wispbyte 相同 |
-| `NODE_NAME` | `render` |
+| `NODE_NAME` | `abasthan` |
 | `PEER_URL` | Wispbyte 的網址 `http://IP:Port` |
-| `IMAGE_WORKER_URL` | 同上（讓 Render 把畫圖交給 Wispbyte；Render 只有 0.1 CPU，建議填） |
+| `IMAGE_WORKER_URL` | 同上（讓 Abasthan 把畫圖交給 Wispbyte） |
 | `IMAGE_WORKER_SECRET` | 步驟 1 的密鑰 |
 | `OWNER_IDS` | 你的 Discord 使用者 ID |
 | `PYTHON_VERSION` | `3.11.9` |
@@ -728,10 +726,10 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 | Key | Value |
 | --- | --- |
 | `DISCORD_TOKEN` | 同一個 Token |
-| `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | 與 Render 相同 |
+| `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | 與 Abasthan 相同 |
 | `NODE_NAME` | `wispbyte` |
-| `PEER_URL` | Render 的網址 `https://xxx.onrender.com` |
-| `IMAGE_WORKER_SECRET` | 同一組密鑰（讓它能替 Render 畫圖） |
+| `PEER_URL` | Abasthan 的網址 `https://xxx.abasthan.app` |
+| `IMAGE_WORKER_SECRET` | 同一組密鑰（讓它能替 Abasthan 畫圖） |
 | `SYNC_COMMANDS` | `false` |
 | `OWNER_IDS` | 同上 |
 
@@ -743,25 +741,24 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 
 - 自訂背景圖與載入圖存在資料庫，換手後新主機會自動抓取，不會遺失。
 - 沒有網頁服務的主機（面板沒給連接埠）仍然可以參與備援，只是不能幫忙畫圖、也不能被對方 ping。
-- 網站「服務狀態」顯示 Wispbyte 的狀態來自 Render 的檢查（第 14.3 節）。
+- 網站「服務狀態」顯示 Wispbyte 的狀態來自 Abasthan 的檢查。
 
 ### 16.4 只當畫圖幫手（不備援）
 
-只想讓 Wispbyte 幫忙畫圖、不跑機器人：在 Wispbyte 執行 `python worker.py`（套件用 `requirements-worker.txt`，只需 `IMAGE_WORKER_SECRET`），Render 設定 `IMAGE_WORKER_URL` 與 `IMAGE_WORKER_SECRET`。連不上時自動改在本機畫。
+只想讓 Wispbyte 幫忙畫圖、不跑機器人：在 Wispbyte 執行 `python worker.py`（套件用 `requirements-worker.txt`，只需 `IMAGE_WORKER_SECRET`），Abasthan 設定 `IMAGE_WORKER_URL` 與 `IMAGE_WORKER_SECRET`。連不上時自動改在本機畫。
 
 ### 16.5 閒置時的低用量計算
 
 兩台主機在沒事做時，會在背景用約 **1% 單核**做質數搜尋這類沒有實際用途的計算（`busywork.py`），畫圖時自動暫停。
 
-- 這**不能**阻止 Render 睡著，Render 只看外部 HTTP 請求；保持清醒靠的是 UptimeRobot 與對方主機的 ping。
-- 它會用掉真實的 CPU。Render 只有 0.1 核，1% 單核約等於它配額的一成；覺得變慢就在 Render 設 `KEEP_BUSY=false`。
+- 它會用掉真實的 CPU；若主機資源吃緊，可在 Abasthan 設 `KEEP_BUSY=false`。
 - 比例由 `KEEP_BUSY_PERCENT` 控制，上限固定 5%。
 
 ---
 
 ## 17. 環境變數大全
 
-在 `.env`（本機）或主機的 Environment（Render、Wispbyte）設定。**兩台主機各自設定**，沒標註「選填」的是該情境必要。
+在 `.env`（本機）或主機的 Environment（Abasthan、Wispbyte）設定。**兩台主機各自設定**，沒標註「選填」的是該情境必要。
 
 | 變數 | 預設 | 說明 |
 | --- | --- | --- |
@@ -770,9 +767,9 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 | `SYNC_COMMANDS` | `true` | 啟動時是否登錄斜線指令（內容沒變會自動略過） |
 | `LOG_LEVEL` | `INFO` | 記錄等級 |
 | `DATA_DIR` | `./data` | 本機資料庫與背景快取資料夾 |
-| `PORT` / `SERVER_PORT` / `WORKER_PORT` | 無 | 網頁服務連接埠（依序讀取第一個有值的）；沒有就不啟動網頁服務 |
+| `PORT` / `SERVER_PORT` / `WORKER_PORT` / `AB_LIVE_PORT` | `8080` | 網頁服務接收埠；Abasthan 可使用 `AB_LIVE_PORT` 指定對外埠 |
 | `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | 空 | 兩個都填就改用 Turso；同時啟用雙主機備援所需 |
-| `NODE_NAME` | 主機名稱 | 這台的名字（`render`、`wispbyte`），顯示在狀態與後臺 |
+| `NODE_NAME` | 主機名稱 | 這台的名字（`abasthan`、`wispbyte`），顯示在狀態與後臺 |
 | `PEER_URL` | 同 `IMAGE_WORKER_URL` | 對方主機的網址，用於互相檢查 |
 | `IMAGE_WORKER_URL` | 空 | 把畫圖交給這個網址的主機 |
 | `IMAGE_WORKER_SECRET` | 空 | 兩台互相畫圖的簽章密鑰，兩台要相同 |
@@ -781,7 +778,6 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 | `ROLE_SWAP_GUILD_ID` / `ROLE_SWAP_WATCH_ROLE_ID` / `ROLE_SWAP_GIVE_ROLE_ID` | 已填好 | 身分組互換規則（第 13 章） |
 | `HOMEPAGE_URL` | 官方首頁 | `/邀請` 卡片上的首頁連結 |
 | `ADMIN_GUILD_ID` | 空 | 只用來清理舊版登錄在某伺服器的 `/後臺` 指令，沒用過舊版可不填 |
-| `PYTHON_VERSION` | — | 只有 Render 需要，建議 `3.11.9` |
 
 ---
 
@@ -812,7 +808,7 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 - **備援檢查頻率隨狀況調整**：對方沒回應時每分鐘、都在時每 5 分鐘。
 - **序號與進階功能**：驗證只在輸入序號時才查資料庫；平常判斷伺服器是否啟用，是記憶體查詢。
 
-### 18.3 CPU 吃緊時的建議（例如 Render 免費版 0.1 核）
+### 18.3 CPU 吃緊時的建議
 
 1. `KEEP_BUSY=false`（關掉閒置計算，省約一成配額）。
 2. 設定 `IMAGE_WORKER_URL`，把畫圖交給另一台主機。
@@ -844,8 +840,6 @@ WelcomeBot/
 │   ├── welcome.py      #   成員加入 → 歡迎訊息與圖片
 │   ├── leave.py        #   成員離開 → 離開訊息
 │   ├── autorole.py     #   成員加入 → 自動身分組
-│   ├── monitor.py      #   狀態紀錄與折線圖
-│   ├── status.py       #   輪播狀態
 │   ├── roleswap.py     #   身分組互換規則
 │   └── guildguard.py   #   封鎖名單：被封鎖的伺服器邀請時自動離開
 ├── panels/             # /設定 面板的各個頁面
@@ -856,7 +850,6 @@ WelcomeBot/
 │   └── common.py       #   歡迎／離開共用的訊息編輯表單
 ├── utils/              # 工具
 │   ├── image.py        #   畫歡迎圖片（字型、圖層、快取）
-│   ├── chart.py        #   畫狀態折線圖
 │   ├── formatter.py    #   訊息變數
 │   ├── messaging.py    #   安全發送、權限檢查、私訊
 │   ├── access.py       #   誰能用面板、誰是擁有者
@@ -867,8 +860,7 @@ WelcomeBot/
 │   └── sysinfo.py      #   記憶體讀取
 ├── assets/             # backgrounds/default.png、loading.gif、fonts/（Noto Sans 多語系）
 ├── data/               # bot.db 與背景快取（自動建立）
-├── render.yaml  requirements.txt  requirements-worker.txt  .env.example
-├── CHANGELOG.md        # 更新紀錄
+├── requirements.txt  requirements-worker.txt  .env.example
 └── README.md           # 這份說明書
 ```
 
@@ -978,10 +970,10 @@ WelcomeBot/
 | 面板按鈕點了沒反應或變灰 | 超過約 14 分鐘；或權限被收回 | 重新輸入 `/設定` |
 | 面板顯示「資料庫目前無法使用」 | Turso 暫時連不上 | 稍後再試；已讀取過的設定仍會繼續運作 |
 | 啟動時說缺少 Server Members Intent | Developer Portal 沒開 | Bot → Privileged Gateway Intents → 開啟 SERVER MEMBERS INTENT |
-| Render 重新部署後設定消失 | 只用本機 SQLite，免費版磁碟會被清空 | 改用 Turso（第 15.7 節） |
+| Abasthan 重新部署後設定消失 | 只用本機 SQLite，重新部署可能清除本機磁碟 | 改用 Turso（第 15.8 節） |
 | 兩台主機同時回應、重複發歡迎訊息 | 沒設定 Turso 就同時執行兩台 | 立刻停掉其中一台，設定 Turso 後再啟用備援 |
-| 網站「服務狀態」顯示 Wispbyte 無法確認 | Render 沒回應；或 Render 的機器人版本較舊／`PEER_URL` 沒設 | 更新 Render 的機器人到 V3.2 以上，確認 `PEER_URL` 指向 Wispbyte |
-| Render 變慢、被限制 | 0.1 核 CPU 吃緊 | 見第 18.3 節 |
+| 網站「服務狀態」顯示 Wispbyte 無法確認 | Abasthan 沒回應；或 `PEER_URL` 沒設 | 確認 Abasthan 正常運作並更新 `PEER_URL` 指向 Wispbyte |
+| Abasthan 變慢、被限制 | 主機 CPU 或記憶體吃緊 | 見第 18.3 節 |
 
 
 **常見問題**

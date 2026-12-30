@@ -8,7 +8,7 @@ Safety rules that prevent two hosts from answering at the same time:
 - The active host renews the lease every CHECK_INTERVAL seconds (LEASE_TTL = 45 s).
 - If it cannot confirm the lease for FENCE_AFTER seconds (30 s), it disconnects from
   Discord by itself, which is always before the other host is allowed to take over.
-- On a normal shutdown (Render redeploy, SIGTERM) the lease is released at once,
+- On a normal shutdown (Abasthan redeploy, SIGTERM) the lease is released at once,
   so the other host takes over in about CHECK_INTERVAL seconds instead of 45.
 Members who join during a hard failure (up to about a minute) are not welcomed.
 """
@@ -30,7 +30,7 @@ CHECK_INTERVAL = 10
 FENCE_AFTER = 30
 CRASH_COOLDOWN = 30
 PEER_DOWN_INTERVAL = 60      # the other host is not answering: look again every minute
-PEER_UP_INTERVAL = 300       # both hosts are up: every 5 minutes (well under Render's 15 minute idle limit)
+PEER_UP_INTERVAL = 300       # both hosts are up: every 5 minutes
 
 # What this host last learned about the other one. Shown by /status and the back office.
 peer: dict = {"up": None, "since": None, "checked": None, "name": None, "role": None}   # times are unix seconds
@@ -167,7 +167,7 @@ async def heartbeat(stop: asyncio.Event, *, up_interval: float = PEER_UP_INTERVA
 
     The two hosts rarely start at the same time, so while the other one is not answering
     this checks every minute and notices quickly when it comes online. Once both are up
-    it relaxes to every 5 minutes. The ping also wakes a sleeping Render free service.
+    it relaxes to every 5 minutes.
     """
     if not config.PEER_URL:
         return

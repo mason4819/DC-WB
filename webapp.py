@@ -1,6 +1,6 @@
 """Small web server that every host runs.
 
-  GET  /, /health  answers "OK" (Render's port check, UptimeRobot, the other host's heartbeat)
+  GET  /, /health  answers "OK" (Abasthan's port check, UptimeRobot, the other host's heartbeat)
   GET  /status     shows this host's name, whether it is the active bot or on standby, and how the other
                    host looked at the last check (the website reads this; see STATUS_ALLOW_ORIGIN)
   POST /render     draws a welcome image for the other host (signed with IMAGE_WORKER_SECRET)

@@ -24,7 +24,7 @@ TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 # Set SYNC_COMMANDS=false after the first successful start to skip re-syncing.
 SYNC_COMMANDS = os.getenv("SYNC_COMMANDS", "true").strip().lower() in {"1", "true", "yes", "on"}
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
-# Render and other hosts set PORT for web services. Abasthan can use AB_LIVE_PORT
+# Abasthan and other hosts set PORT for web services. Abasthan can use AB_LIVE_PORT
 # to select a detected port; when neither is set, listen on the conventional 8080
 # port so hosted deployments do not become unreachable.
 def _first_port() -> int:
@@ -59,7 +59,7 @@ OWNER_IDS = _int_list("OWNER_IDS")
 # the next command sync also removes that leftover command there.
 ADMIN_GUILD_ID = next(iter(_int_list("ADMIN_GUILD_ID")), 0)
 
-# --- Two-host failover (Render <-> Wispbyte) --------------------------------
+# --- Two-host failover (Abasthan <-> Wispbyte) --------------------------------
 # Failover needs the shared Turso database, which also holds the "who is active" lease.
 NODE_NAME = os.getenv("NODE_NAME", "").strip() or socket.gethostname()
 # Public URL of the other host. Used for heartbeat pings (and image offloading if
@@ -72,7 +72,7 @@ KEEP_BUSY = os.getenv("KEEP_BUSY", "true").strip().lower() in {"1", "true", "yes
 KEEP_BUSY_PERCENT = float(os.getenv("KEEP_BUSY_PERCENT", "1") or 1)
 
 # --- Paths -----------------------------------------------------------------
-# Set DATA_DIR to a persistent disk path on hosts that provide one (e.g. /var/data on Render).
+# Set DATA_DIR to a persistent disk path on hosts that provide one.
 DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "data"))).expanduser()
 DB_PATH = DATA_DIR / "bot.db"
 CUSTOM_BACKGROUND_DIR = DATA_DIR / "backgrounds"  # per-server uploaded backgrounds

@@ -5,7 +5,6 @@ for large probable primes with Miller-Rabin) and then sleeps. It pauses whenever
 welcome image is being drawn, so real work always wins.
 
 Honest limits, because they matter on a 0.1 CPU host:
-- It does NOT stop Render from sleeping. Render only counts incoming HTTP requests.
   That is what the UptimeRobot monitor and the other host's heartbeat ping are for.
 - It uses real CPU time. The default is 1% of one core, capped at 5%.
 - Turn it off with KEEP_BUSY=false.
