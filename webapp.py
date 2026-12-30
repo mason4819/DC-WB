@@ -107,10 +107,7 @@ def create_app(role: Callable[[], str]) -> web.Application:
 
 
 async def start(port: int, role: Callable[[], str]) -> Optional[web.AppRunner]:
-    """Start the server if this host has a port; otherwise do nothing."""
-    if not port:
-        log.info("No PORT found: the web server is off (failover still works through the database)")
-        return None
+    """Start the small health and image-worker server on the configured port."""
     runner = web.AppRunner(create_app(role), access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", port).start()

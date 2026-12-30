@@ -24,14 +24,15 @@ TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 # Set SYNC_COMMANDS=false after the first successful start to skip re-syncing.
 SYNC_COMMANDS = os.getenv("SYNC_COMMANDS", "true").strip().lower() in {"1", "true", "yes", "on"}
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
-# Render (and similar hosts) set PORT for web services. When present, a tiny health
-# check server starts so uptime monitors can ping the bot. 0 = no web server.
+# Render and other hosts set PORT for web services. Abasthan can use AB_LIVE_PORT
+# to select a detected port; when neither is set, listen on the conventional 8080
+# port so hosted deployments do not become unreachable.
 def _first_port() -> int:
-    for key in ("PORT", "SERVER_PORT", "WORKER_PORT"):
+    for key in ("PORT", "SERVER_PORT", "WORKER_PORT", "AB_LIVE_PORT"):
         value = os.getenv(key, "").strip()
         if value.isdigit():
             return int(value)
-    return 0
+    return 8080
 
 
 PORT = _first_port()

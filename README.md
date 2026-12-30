@@ -639,9 +639,21 @@ python bot.py
 
 > **Render 免費版的磁碟會在每次重新部署時清空。** 只用本機 SQLite 時，`bot.db` 會跟著消失，所有設定（包含進階功能的啟用紀錄與尚未使用的序號）都會不見。解法是改用下一節的 **Turso**（免費）；或使用付費方案加 Persistent Disk（在 `render.yaml` 取消註解 `disk` 與 `DATA_DIR=/var/data`）。**使用進階功能序號時，強烈建議使用 Turso。**
 
+### 15.7 部署到 Abasthan
+
+- 建置指令：`pip install -r requirements.txt`
+- 啟動指令：`python bot.py`
+- Python：建議使用 3.11 或 3.12。
+- 程式未找到任何埠環境變數時會預設監聽 `8080`。若平台仍選錯對外埠，可在 Environment 設定：
+  - `PORT=8080`（通常是最直接的設定）
+  - 或 `AB_LIVE_PORT=8080`（讓 Abasthan 的對外路由選擇 8080）
+- 必填：`DISCORD_TOKEN`。需要雙主機備援時再設定相同的 `TURSO_DATABASE_URL`、`TURSO_AUTH_TOKEN`、`OWNER_IDS`、`PEER_URL`。
+- 部署完成後檢查 `https://你的網址/health`；應回覆 `OK`，`/status` 應回覆 JSON。
+
+
 免費方案每月 750 小時，剛好夠一個服務 24 小時運行；RAM 同為 512MB。
 
-### 15.7 使用 Turso 雲端資料庫
+### 15.8 使用 Turso 雲端資料庫
 
 Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）。本專案只存設定，用量遠低於上限。
 
@@ -664,7 +676,7 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 
 **注意**：Token 跟 Discord Token 一樣，不要放進 GitHub 或截圖，外流時到 Turso 重新產生並更新環境變數。Turso 暫時連不上時，面板會提示「資料庫目前無法使用」，已讀取過的設定仍可繼續發送歡迎訊息，機器人不會崩潰。
 
-### 15.8 更新程式（升級版本）
+### 15.9 更新程式（升級版本）
 
 1. **備份資料庫**（見 15.9）。
 2. 用新版本的檔案取代舊檔（保留你的 `.env` 與 `data/`）。
@@ -672,7 +684,7 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 4. 重新啟動。資料表會自動新增缺少的欄位與資料表，**原有設定不受影響**；指令內容有變時會自動重新登錄一次。
 5. 雙主機備援時：兩台都要更新；建議一台一台更新，先在後臺用「讓出主機」把連線交給另一台。
 
-### 15.9 備份與還原
+### 15.10 備份與還原
 
 - **本機 SQLite**：關閉機器人後複製 `data/bot.db`（與 `data/backgrounds/`，後者只是快取，可不備份）。還原就是放回去。
 - **Turso**：用命令列 `turso db shell 資料庫名稱 .dump > backup.sql` 備份；還原用 `turso db shell 資料庫名稱 < backup.sql`。
