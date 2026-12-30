@@ -98,18 +98,6 @@ def _env_int(name: str, default: int) -> int:
     value = os.getenv(name, "").strip()
     return int(value) if value.isdigit() else default
 
-# --- AI chat (cogs/chat.py) -----------------------------------------------------
-# When the bot is @mentioned (not @everyone) or sent a private message, it answers in a bored,
-# cheeky tone using the Groq API. Without GROQ_API_KEY the feature is off and the bot does not
-# even subscribe to message events.
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-AI_ENABLED = bool(GROQ_API_KEY) and os.getenv("AI_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
-AI_MODEL = os.getenv("AI_MODEL", "").strip() or "openai/gpt-oss-20b"
-AI_DAILY_LIMIT = max(_env_int("AI_DAILY_LIMIT", 20), 1)               # replies per person per day (Taiwan time)
-AI_GLOBAL_DAILY_LIMIT = max(_env_int("AI_GLOBAL_DAILY_LIMIT", 0), 0)  # replies per day over everyone, 0 = no cap
-AI_COOLDOWN_SECONDS = max(_env_int("AI_COOLDOWN_SECONDS", 5), 1)      # minimum gap between two replies to the same person
-AI_SYSTEM_PROMPT = os.getenv("AI_SYSTEM_PROMPT", "").strip()          # optional: replaces the built-in personality text
-
 # --- Public status page ---------------------------------------------------------
 # The website reads GET /status from the browser, so that answer carries a CORS header for the
 # site. Set STATUS_ALLOW_ORIGIN to "*" to allow any site, or to an empty value to switch it off.
