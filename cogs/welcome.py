@@ -14,7 +14,7 @@ from discord.ext import commands
 import config
 import database
 from utils import image as imaging
-from utils import assets_store, premium, remote
+from utils import assets_store, pixabay, premium, remote
 import busywork
 from utils.formatter import render_message
 from utils.messaging import deliver, deliver_dm
@@ -107,7 +107,11 @@ class WelcomeCog(commands.Cog, name="Welcome"):
                 log.warning("Could not download the avatar of %s", member.id)
 
             background, banner = None, False
-            if settings["background_path"] == "builtin":  # the banner that ships with the bot
+            if settings["background_path"] == "pixabay":  # random mountains; the banner if that is not possible
+                background = await pixabay.fetch()
+                if background is None:
+                    background, banner = config.DEFAULT_BACKGROUND, True
+            elif settings["background_path"] == "builtin":  # the banner that ships with the bot
                 background, banner = config.DEFAULT_BACKGROUND, True
             elif (settings["background_path"] or "").startswith("db:"):  # uploaded by the admins, kept in the database
                 try:
@@ -129,7 +133,11 @@ class WelcomeCog(commands.Cog, name="Welcome"):
                     member.display_name,
                     member.guild.name,
                     member.guild.member_count or 0,
-                    background.read_bytes() if background and not banner else None,
+                    background
+                    if isinstance(background, bytes)
+                    else background.read_bytes()
+                    if background and not banner
+                    else None,
                     member.name,
                     banner=banner,
                     theme=theme,

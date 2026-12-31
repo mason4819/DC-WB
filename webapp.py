@@ -20,6 +20,7 @@ from aiohttp import web
 import busywork
 import config
 import ha
+from utils import pixabay
 from utils.image import DEFAULT_THEME, RENDER_LOCK, THEMES, build_welcome_image
 from utils.remote import sign
 
@@ -49,18 +50,34 @@ async def _ok(request: web.Request) -> web.Response:
     return web.Response(text="OK")
 
 
+def _signed(request: web.Request, body: bytes) -> bool:
+    """True if the other host signed this request recently."""
+    timestamp = request.headers.get("X-Timestamp", "")
+    try:
+        fresh = abs(time.time() - float(timestamp)) <= MAX_AGE_SECONDS
+    except ValueError:
+        return False
+    signature = request.headers.get("X-Signature", "")
+    return fresh and hmac.compare_digest(signature, sign(config.IMAGE_WORKER_SECRET, timestamp, body))
+
+
+async def _mountain(request: web.Request) -> web.Response:
+    body = await request.read()
+    if not config.IMAGE_WORKER_SECRET or body != b"mountain" or not _signed(request, body):
+        return web.Response(status=401, text="unauthorized")
+    with busywork.busy():
+        picture = await pixabay.fetch_local()
+    if picture is None:
+        return web.Response(status=503, text="no picture")
+    return web.Response(body=picture, content_type="image/jpeg")
+
+
 async def _render(request: web.Request) -> web.Response:
     secret = config.IMAGE_WORKER_SECRET
     if not secret:
         return web.Response(status=503, text="image worker is not configured")
     body = await request.read()
-    timestamp = request.headers.get("X-Timestamp", "")
-    signature = request.headers.get("X-Signature", "")
-    try:
-        fresh = abs(time.time() - float(timestamp)) <= MAX_AGE_SECONDS
-    except ValueError:
-        fresh = False
-    if not fresh or not hmac.compare_digest(signature, sign(secret, timestamp, body)):
+    if not _signed(request, body):
         return web.Response(status=401, text="unauthorized")
 
     try:
@@ -118,7 +135,13 @@ def create_app(role: Callable[[], str]) -> web.Application:
 
     app = web.Application(client_max_size=MAX_REQUEST_BYTES)
     app.add_routes(
-        [web.get("/", _ok), web.get("/health", _ok), web.get("/status", status), web.post("/render", _render)]
+        [
+            web.get("/", _ok),
+            web.get("/health", _ok),
+            web.get("/status", status),
+            web.post("/render", _render),
+            web.post("/mountain", _mountain),
+        ]
     )
     return app
 

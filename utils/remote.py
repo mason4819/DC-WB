@@ -95,6 +95,25 @@ async def render(
         return None
 
 
+async def mountain() -> Optional[bytes]:
+    """Ask the other host to fetch and crop a Pixabay picture. None = it could not."""
+    if not (config.PEER_URL and config.IMAGE_WORKER_SECRET):
+        return None
+    body = b"mountain"
+    timestamp = str(int(time.time()))
+    headers = {"X-Timestamp": timestamp, "X-Signature": sign(config.IMAGE_WORKER_SECRET, timestamp, body)}
+    try:
+        async with _get_session().post(
+            f"{config.PEER_URL}/mountain", data=body, headers=headers, timeout=aiohttp.ClientTimeout(total=20)
+        ) as response:
+            if response.status != 200:
+                return None
+            data = await response.read()
+        return data if data.startswith(b"\xff\xd8") else None
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        return None
+
+
 async def close() -> None:
     if _session is not None and not _session.closed:
         await _session.close()

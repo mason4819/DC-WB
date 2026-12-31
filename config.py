@@ -16,7 +16,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Version: the whole number is bumped for important updates, the decimal for small ones (V2.1 -> V2.2 -> V3.0).
 # This is the only place to change it; see the version history in README.md.
-VERSION = "V5.0"
+VERSION = "V6.0"
 
 STARTED_AT = time.time()  # roughly when this process started (for the uptime display)
 
@@ -50,6 +50,7 @@ TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
 # (for example on Wispbyte). If the worker is unreachable the bot renders locally.
 IMAGE_WORKER_URL = os.getenv("IMAGE_WORKER_URL", "").strip().rstrip("/")
 IMAGE_WORKER_SECRET = os.getenv("IMAGE_WORKER_SECRET", "").strip()
+PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()  # set on BOTH hosts for random mountain backgrounds
 
 
 def _int_list(name: str) -> list[int]:

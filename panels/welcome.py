@@ -12,6 +12,7 @@ from panels.base import DANGER, PRIMARY, SUCCESS, PanelModal, PanelView, go_home
 from panels.common import MessageModal, message_field, style_label
 from utils import assets_store, premium
 from utils import image as imaging
+from utils import pixabay
 from utils.formatter import render_message
 from utils.messaging import build_message_kwargs, channel_warnings
 
@@ -23,6 +24,8 @@ TEXT_CHANNELS = [discord.ChannelType.text, discord.ChannelType.news]
 
 def background_label(settings: dict) -> str:
     path = settings["background_path"]
+    if path == "pixabay":
+        return "隨機山景"
     return "預設橫幅" if path == "builtin" else ("自訂圖片" if path else "純色")
 
 
@@ -264,6 +267,15 @@ class BackgroundView(PanelView):
         view.item("純色", "簡約線條，不需要圖片", "使用", view._set_plain, disabled=path is None)
         view.item("預設橫幅", "機器人內建的黑白橫幅", "使用", view._set_banner, disabled=path == "builtin")
         view.item(
+            "隨機山景",
+            "每次從 Pixabay 隨機取一張山景並裁剪，取不到時用預設橫幅"
+            if pixabay.is_enabled()
+            else "尚未設定 PIXABAY_API_KEY",
+            "使用",
+            view._set_mountain,
+            disabled=path == "pixabay" or not pixabay.is_enabled(),
+        )
+        view.item(
             "自訂圖片",
             f"PNG 或 JPG，{config.MAX_BACKGROUND_BYTES // 1024 // 1024}MB 以內，會轉成黑白",
             "上傳",
@@ -290,6 +302,9 @@ class BackgroundView(PanelView):
 
     async def _set_banner(self, interaction: discord.Interaction) -> None:
         await self._set(interaction, "builtin")
+
+    async def _set_mountain(self, interaction: discord.Interaction) -> None:
+        await self._set(interaction, "pixabay")
 
     async def _upload(self, interaction: discord.Interaction) -> None:
         await interaction.response.send_modal(BackgroundUploadModal(self))
