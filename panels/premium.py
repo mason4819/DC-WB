@@ -1,4 +1,5 @@
 """Advanced features page of the /設定 panel: activate with a key, then customise."""
+
 import discord
 
 import config
@@ -24,7 +25,6 @@ class KeyModal(PanelModal):
         except database.DatabaseError:
             ok, message = False, "資料庫目前無法使用，序號沒有被使用，請稍後再試。"
         if ok:
-            self.page.stop()
             await show(interaction, await PremiumView.create(self.page.bot, self.page.opener))
         await interaction.followup.send(message, ephemeral=True)
 
@@ -42,32 +42,46 @@ class _CustomModal(PanelModal):
             return
         await interaction.response.defer()
         await database.update_premium_settings(interaction.guild_id, **fields)
-        self.page.stop()
         await show(interaction, await PremiumView.create(self.page.bot, self.page.opener))
 
 
 class TextsModal(_CustomModal):
     def __init__(self, page: "PremiumView", title: str, subtitle: str) -> None:
         super().__init__("歡迎圖片文字", page)
-        self.title_input = discord.ui.TextInput(default=title, required=False, max_length=premium.MAX_TITLE,
-                                                placeholder=premium.DEFAULT_TITLE)
-        self.sub_input = discord.ui.TextInput(default=subtitle, required=False, max_length=premium.MAX_SUBTITLE,
-                                              placeholder=premium.DEFAULT_SUBTITLE)
-        self.add_item(discord.ui.Label(text="標題", description="名字上方的小字，留空使用預設", component=self.title_input))
-        self.add_item(discord.ui.Label(text="副標題", description="名字下方的字，{server} 會換成伺服器名稱，留空使用預設",
-                                       component=self.sub_input))
+        self.title_input = discord.ui.TextInput(
+            default=title, required=False, max_length=premium.MAX_TITLE, placeholder=premium.DEFAULT_TITLE
+        )
+        self.sub_input = discord.ui.TextInput(
+            default=subtitle, required=False, max_length=premium.MAX_SUBTITLE, placeholder=premium.DEFAULT_SUBTITLE
+        )
+        self.add_item(
+            discord.ui.Label(text="標題", description="名字上方的小字，留空使用預設", component=self.title_input)
+        )
+        self.add_item(
+            discord.ui.Label(
+                text="副標題",
+                description="名字下方的字，{server} 會換成伺服器名稱，留空使用預設",
+                component=self.sub_input,
+            )
+        )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        await self.finish(interaction, image_title=self.title_input.value.strip() or None,
-                          image_subtitle=self.sub_input.value.strip() or None)
+        await self.finish(
+            interaction,
+            image_title=self.title_input.value.strip() or None,
+            image_subtitle=self.sub_input.value.strip() or None,
+        )
 
 
 class ColourModal(_CustomModal):
     def __init__(self, page: "PremiumView", current: str) -> None:
         super().__init__("嵌入訊息顏色", page)
         self.colour = discord.ui.TextInput(default=current, required=False, max_length=7, placeholder="#8E9297")
-        self.add_item(discord.ui.Label(text="顏色", description="六位數色碼，例如 #8E9297；留空跟隨圖片主題",
-                                       component=self.colour))
+        self.add_item(
+            discord.ui.Label(
+                text="顏色", description="六位數色碼，例如 #8E9297；留空跟隨圖片主題", component=self.colour
+            )
+        )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         text = self.colour.value.strip()
@@ -81,11 +95,20 @@ class ColourModal(_CustomModal):
 class MessagesModal(_CustomModal):
     def __init__(self, page: "PremiumView", current: list[str]) -> None:
         super().__init__("隨機歡迎詞", page)
-        self.lines = discord.ui.TextInput(style=discord.TextStyle.paragraph, default="\n".join(current), required=False,
-                                          max_length=min(4000, config.MAX_MESSAGE_LENGTH * premium.MAX_EXTRA_MESSAGES),
-                                          placeholder="每行一則歡迎訊息")
-        self.add_item(discord.ui.Label(text=f"額外的歡迎訊息（最多 {premium.MAX_EXTRA_MESSAGES} 則）",
-                                       description="每行一則，會和主訊息隨機輪流使用；留空就是不使用", component=self.lines))
+        self.lines = discord.ui.TextInput(
+            style=discord.TextStyle.paragraph,
+            default="\n".join(current),
+            required=False,
+            max_length=min(4000, config.MAX_MESSAGE_LENGTH * premium.MAX_EXTRA_MESSAGES),
+            placeholder="每行一則歡迎訊息",
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=f"額外的歡迎訊息（最多 {premium.MAX_EXTRA_MESSAGES} 則）",
+                description="每行一則，會和主訊息隨機輪流使用；留空就是不使用",
+                component=self.lines,
+            )
+        )
         self.add_item(discord.ui.TextDisplay(f"可用變數：`{VARIABLES_HELP}`"))
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
@@ -109,8 +132,10 @@ class PremiumView(PanelView):
         view.divider()
         if not active:
             view.text("**啟用後可以使用**\n" + "\n".join(f"- {feature}" for feature in premium.FEATURES))
-            view.text(f"取得序號請聯絡 {premium.CONTACT}。序號格式是 XXXXXX-XXXXXX-XXXXXX-XXX，每組只能使用一次，"
-                      "輸入後立刻作廢，並啟用這個伺服器。")
+            view.text(
+                f"取得序號請聯絡 {premium.CONTACT}。序號格式是 XXXXXX-XXXXXX-XXXXXX-XXX，每組只能使用一次，"
+                "輸入後立刻作廢，並啟用這個伺服器。"
+            )
             view.divider()
             view.buttons(make_button("輸入序號", view._enter, style=PRIMARY), make_button("返回", view._back))
         else:
@@ -118,13 +143,22 @@ class PremiumView(PanelView):
             settings = await database.get_premium_settings(guild_id)
             if info:
                 view.text(f"啟用時間：<t:{info['activated_at']}:D>")
-            view.item("歡迎圖片文字", f"標題：{settings['image_title'] or premium.DEFAULT_TITLE}\n"
-                      f"副標題：{settings['image_subtitle'] or premium.DEFAULT_SUBTITLE}", "編輯", view._texts)
+            view.item(
+                "歡迎圖片文字",
+                f"標題：{settings['image_title'] or premium.DEFAULT_TITLE}\n"
+                f"副標題：{settings['image_subtitle'] or premium.DEFAULT_SUBTITLE}",
+                "編輯",
+                view._texts,
+            )
             colour = premium.colour_text(settings["embed_colour"])
             view.item("嵌入訊息顏色", colour or "跟隨圖片主題", "設定", view._colour)
             extras = settings["extra_messages"]
-            view.item("隨機歡迎詞", f"{len(extras)} 則額外訊息（連同主訊息隨機輪流使用）" if extras else "尚未設定", "編輯",
-                      view._messages)
+            view.item(
+                "隨機歡迎詞",
+                f"{len(extras)} 則額外訊息（連同主訊息隨機輪流使用）" if extras else "尚未設定",
+                "編輯",
+                view._messages,
+            )
             view.text(f"自動身分組上限：{database.PREMIUM_MAX_AUTOROLES} 個（在自動身分組頁面選擇）")
             view.divider()
             view.buttons(make_button("返回", view._back))

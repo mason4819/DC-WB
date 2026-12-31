@@ -1,6 +1,7 @@
 """Auto roles: gives new members up to 10 roles and tells admins when that fails.
 
 The list is chosen in the /設定 panel (panels/autorole.py)."""
+
 import logging
 import time
 
@@ -29,7 +30,7 @@ class AutoRoleCog(commands.Cog, name="AutoRole"):
             settings = await database.get_settings("autorole", guild.id)
             if not settings["enabled"]:
                 return
-            role_ids = (await database.get_autoroles(guild.id))[:await premium.autorole_limit(guild.id)]
+            role_ids = (await database.get_autoroles(guild.id))[: await premium.autorole_limit(guild.id)]
             if not role_ids:
                 return
 
@@ -47,7 +48,7 @@ class AutoRoleCog(commands.Cog, name="AutoRole"):
                 else:
                     usable.append(role)
 
-            if usable:    # one API call for all roles; the ones that work are still given if others are broken
+            if usable:  # one API call for all roles; the ones that work are still given if others are broken
                 try:
                     await member.add_roles(*usable, reason="Auto role on join")
                 except discord.Forbidden:
@@ -57,7 +58,10 @@ class AutoRoleCog(commands.Cog, name="AutoRole"):
                 except discord.HTTPException:
                     log.warning("Discord API error while giving auto roles in guild %s", guild.id, exc_info=True)
             if problems:
-                await self._notify(guild, f"新成員 {member.mention} 的自動身分組沒有全部發放成功：\n" + "\n".join(f"• {p}" for p in problems))
+                await self._notify(
+                    guild,
+                    f"新成員 {member.mention} 的自動身分組沒有全部發放成功：\n" + "\n".join(f"• {p}" for p in problems),
+                )
         except database.DatabaseError:
             log.exception("Database error in auto role for guild %s", guild.id)
         except Exception:
@@ -83,9 +87,10 @@ class AutoRoleCog(commands.Cog, name="AutoRole"):
         if channel is None:
             return
         try:
-            await channel.send(f"**自動身分組發生問題：**{text}\n"
-                               "*（這則提醒給管理員看，每 6 小時最多出現一次。）*",
-                               allowed_mentions=discord.AllowedMentions.none())
+            await channel.send(
+                f"**自動身分組發生問題：**{text}\n*（這則提醒給管理員看，每 6 小時最多出現一次。）*",
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         except discord.HTTPException:
             log.info("Could not post the auto role notice in guild %s", guild.id)
 

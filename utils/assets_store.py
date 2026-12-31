@@ -7,6 +7,7 @@
 - The "generating..." thumbnail: an owner-uploaded version in the database, otherwise the
   GIF that ships in assets/loading.gif.
 """
+
 import logging
 from typing import Optional
 
@@ -29,7 +30,7 @@ def drop_background_cache(guild_id: int) -> None:
     """Remove every cached copy of a server's background (new upload, reset or wipe)."""
     for path in config.CUSTOM_BACKGROUND_DIR.glob(f"{guild_id}_*.jpg"):
         path.unlink(missing_ok=True)
-    (config.CUSTOM_BACKGROUND_DIR / f"{guild_id}.jpg").unlink(missing_ok=True)    # old layout
+    (config.CUSTOM_BACKGROUND_DIR / f"{guild_id}.jpg").unlink(missing_ok=True)  # old layout
 
 
 def cache_background(guild_id: int, version: int, data: bytes) -> None:
@@ -78,5 +79,6 @@ async def loading_bytes() -> Optional[bytes]:
 
 async def loading_file() -> Optional[discord.File]:
     import io
+
     data = await loading_bytes()
     return discord.File(io.BytesIO(data), filename=LOADING_FILENAME) if data else None

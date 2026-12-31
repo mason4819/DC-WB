@@ -4,6 +4,7 @@ The slash command is only acknowledged privately and that acknowledgement is del
 the channel never shows a "<user> used /邀請" line or a reply that later turns into "original
 message was deleted". The embed itself is a normal channel message sent by the bot.
 """
+
 import logging
 
 import discord
@@ -16,14 +17,17 @@ log = logging.getLogger(__name__)
 
 # Permissions the bot actually needs: welcome/leave messages, images, autorole.
 INVITE_PERMISSIONS = discord.Permissions(
-    view_channel=True, send_messages=True, embed_links=True, attach_files=True,
-    manage_roles=True, read_message_history=True,
+    view_channel=True,
+    send_messages=True,
+    embed_links=True,
+    attach_files=True,
+    manage_roles=True,
+    read_message_history=True,
 )
 
 
 def invite_url(bot: commands.Bot) -> str:
-    return discord.utils.oauth_url(bot.user.id, permissions=INVITE_PERMISSIONS,
-                                   scopes=("bot", "applications.commands"))
+    return discord.utils.oauth_url(bot.user.id, permissions=INVITE_PERMISSIONS, scopes=("bot", "applications.commands"))
 
 
 def build_invite(bot: commands.Bot) -> tuple[discord.Embed, discord.ui.View]:
@@ -33,8 +37,7 @@ def build_invite(bot: commands.Bot) -> tuple[discord.Embed, discord.ui.View]:
 
     embed = discord.Embed(
         title="把迎賓客帶到你的伺服器",
-        description=("輕量、穩定、全中文的歡迎機器人。\n"
-                     "新成員一加入，就有一張專屬的歡迎圖迎接他們。"),
+        description=("輕量、穩定、全中文的歡迎機器人。\n新成員一加入，就有一張專屬的歡迎圖迎接他們。"),
         colour=config.INVITE_COLOR,
     )
     embed.set_author(name=name, icon_url=avatar, url=config.HOMEPAGE_URL)
@@ -46,7 +49,7 @@ def build_invite(bot: commands.Bot) -> tuple[discord.Embed, discord.ui.View]:
     embed.add_field(name="自動身分組", value="新成員加入\n自動發放", inline=True)
     embed.set_footer(text=f"{config.VERSION}　·　在下方按鈕邀請機器人，或輸入 /設定 開始設定")
 
-    view = discord.ui.View(timeout=None)          # link buttons need no callbacks, so no state to keep
+    view = discord.ui.View(timeout=None)  # link buttons need no callbacks, so no state to keep
     view.add_item(discord.ui.Button(label="邀請機器人", style=discord.ButtonStyle.link, url=url))
     view.add_item(discord.ui.Button(label="機器人首頁", style=discord.ButtonStyle.link, url=config.HOMEPAGE_URL))
     return embed, view
@@ -72,7 +75,8 @@ class InviteCog(commands.Cog, name="Invite"):
             await interaction.followup.send(
                 "機器人在這個頻道沒有「發送訊息」或「嵌入連結」權限，所以沒辦法直接發送。\n"
                 f"邀請連結：{invite_url(self.bot)}\n機器人首頁：{config.HOMEPAGE_URL}",
-                ephemeral=True)
+                ephemeral=True,
+            )
             return
 
         try:
@@ -83,7 +87,7 @@ class InviteCog(commands.Cog, name="Invite"):
             return
 
         try:
-            await interaction.delete_original_response()   # drop the private "thinking..." message
+            await interaction.delete_original_response()  # drop the private "thinking..." message
         except discord.HTTPException:
             pass
 

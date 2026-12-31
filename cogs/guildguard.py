@@ -1,4 +1,5 @@
 """Keeps the bot out of servers on the block list (managed in the back office of the /設定 panel)."""
+
 import logging
 
 import discord

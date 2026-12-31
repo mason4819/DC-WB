@@ -4,6 +4,7 @@ Every page checks that again on every click, so even a stale or shared panel can
 anyone else. Pages: status (home), servers, block list, hand the connection to
 the other host, the loading image, sync commands, clear cache.
 """
+
 import asyncio
 import logging
 import time
@@ -14,15 +15,25 @@ import discord
 import config
 import database
 import ha
-from panels.base import (DANGER, PRIMARY, PanelModal, PanelView, go_home, make_button, reject,
-                         require_bot_owner, short, show)
+from panels.base import (
+    DANGER,
+    PRIMARY,
+    PanelModal,
+    PanelView,
+    go_home,
+    make_button,
+    reject,
+    require_bot_owner,
+    short,
+    show,
+)
 from utils import assets_store, cmdsync, premium, remote
 from utils import image as imaging
 from utils.sysinfo import memory_mb
 
 log = logging.getLogger(__name__)
 
-PAGE_SIZE = 25          # one Discord select menu holds at most 25 options
+PAGE_SIZE = 25  # one Discord select menu holds at most 25 options
 MOTIONS = {"drift": "各自飄動", "rotate": "整體旋轉", "none": "靜態"}
 
 
@@ -62,7 +73,7 @@ async def leave_guild(bot, guild_id: int, mode: str) -> str:
     log.warning("Left guild %s (%s) from the back office, mode=%s", name, guild_id, mode)
     try:
         if mode in ("wipe", "block"):
-            await database.delete_guild_data(guild_id)          # includes the stored background
+            await database.delete_guild_data(guild_id)  # includes the stored background
             assets_store.drop_background_cache(guild_id)
             notes.append("已清除這個伺服器的設定與自訂背景。")
         if mode == "block":
@@ -79,7 +90,9 @@ async def status_blocks(bot) -> list[str]:
     supervisor = ha.active_supervisor
     guilds = bot.guilds
     memory = memory_mb()
-    role = {"leader": "使用中（連線 Discord）", "standby": "備用"}.get(supervisor.role if supervisor else "", "單機模式")
+    role = {"leader": "使用中（連線 Discord）", "standby": "備用"}.get(
+        supervisor.role if supervisor else "", "單機模式"
+    )
     lease_text = "無"
     try:
         lease = await database.get_lease() if supervisor else None
@@ -97,10 +110,15 @@ async def status_blocks(bot) -> list[str]:
         f"　成員總數：{sum(g.member_count or 0 for g in guilds)}",
     ]
     if config.PEER_URL:
-        if ha.peer["checked"] is None:           # the heartbeat has not run yet: look once now
+        if ha.peer["checked"] is None:  # the heartbeat has not run yet: look once now
             info = await remote.check_peer()
-            ha.peer.update(up=info is not None, since=time.time(), checked=time.time(),
-                           name=(info or {}).get("node"), role=(info or {}).get("role"))
+            ha.peer.update(
+                up=info is not None,
+                since=time.time(),
+                checked=time.time(),
+                name=(info or {}).get("node"),
+                role=(info or {}).get("role"),
+            )
         now = time.time()
         who = f"{ha.peer['name']} " if ha.peer["name"] else ""
         duty = {"leader": "（使用中）", "standby": "（待命）"}.get(ha.peer["role"] or "", "")
@@ -108,8 +126,10 @@ async def status_blocks(bot) -> list[str]:
         offload = ""
         if remote.is_enabled() and ha.peer["up"]:
             offload = "，畫圖暫停分擔改本機" if remote._down_until > time.monotonic() else "，畫圖交給對方"
-        blocks.append(f"**對方主機**\n{state}{offload}\n持續 {_duration(now - ha.peer['since'])}"
-                      f"　上次檢查 {int(now - ha.peer['checked'])} 秒前")
+        blocks.append(
+            f"**對方主機**\n{state}{offload}\n持續 {_duration(now - ha.peer['since'])}"
+            f"　上次檢查 {int(now - ha.peer['checked'])} 秒前"
+        )
     return blocks
 
 
@@ -195,8 +215,6 @@ class BackendHomeView(OwnerView):
         await go_home(self, interaction)
 
 
-
-
 # ------------------------------------------------------------------------ handover
 class ConfirmView(discord.ui.LayoutView):
     """A small private message with confirm and cancel buttons for one risky action."""
@@ -206,8 +224,13 @@ class ConfirmView(discord.ui.LayoutView):
         self.user_id, self.done_text, self.after = user_id, done_text, after
         confirm = make_button("確認", self._confirm, style=DANGER)
         cancel = make_button("取消", self._cancel)
-        self.add_item(discord.ui.Container(discord.ui.TextDisplay(question), discord.ui.ActionRow(confirm, cancel),
-                                           accent_colour=config.WARNING_COLOR))
+        self.add_item(
+            discord.ui.Container(
+                discord.ui.TextDisplay(question),
+                discord.ui.ActionRow(confirm, cancel),
+                accent_colour=config.WARNING_COLOR,
+            )
+        )
 
     @staticmethod
     def _plain(text: str) -> discord.ui.LayoutView:
@@ -232,8 +255,9 @@ class HandoverModal(OwnerModal):
     def __init__(self) -> None:
         super().__init__("讓出主機")
         self.minutes = discord.ui.TextInput(default="2", required=True, max_length=2, placeholder="1 到 60")
-        self.add_item(discord.ui.Label(text="讓出幾分鐘", description="這台主機會暫時離線，讓另一台接手",
-                                       component=self.minutes))
+        self.add_item(
+            discord.ui.Label(text="讓出幾分鐘", description="這台主機會暫時離線，讓另一台接手", component=self.minutes)
+        )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         text = self.minutes.value.strip()
@@ -250,16 +274,22 @@ class HandoverModal(OwnerModal):
             f"這台主機（{config.NODE_NAME}）會中斷 Discord 連線約 {minutes} 分鐘，讓另一台接手。"
             "交接期間可能有一小段時間沒有機器人在線。確定嗎？",
             f"這台主機會在幾秒內離線 {minutes} 分鐘，另一台主機接手。",
-            lambda: supervisor.request_handover(minutes * 60))
+            lambda: supervisor.request_handover(minutes * 60),
+        )
         await interaction.response.send_message(view=view, ephemeral=True)
 
 
 # ------------------------------------------------------------------- server list
 class GuildSelect(discord.ui.Select):
     def __init__(self, guilds: list) -> None:
-        options = [discord.SelectOption(label=short(guild.name, 100) or str(guild.id), value=str(guild.id),
-                                        description=f"{guild.member_count or 0} 位成員 · ID {guild.id}")
-                   for guild in guilds]
+        options = [
+            discord.SelectOption(
+                label=short(guild.name, 100) or str(guild.id),
+                value=str(guild.id),
+                description=f"{guild.member_count or 0} 位成員 · ID {guild.id}",
+            )
+            for guild in guilds
+        ]
         super().__init__(placeholder="選擇一個伺服器", min_values=1, max_values=1, options=options)
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -270,8 +300,9 @@ class KeywordModal(OwnerModal):
     def __init__(self, browser: "ServerBrowser") -> None:
         super().__init__("搜尋伺服器")
         self.browser = browser
-        self.keyword = discord.ui.TextInput(default=browser.keyword, required=False, max_length=100,
-                                            placeholder="伺服器名稱或 ID，留空顯示全部")
+        self.keyword = discord.ui.TextInput(
+            default=browser.keyword, required=False, max_length=100, placeholder="伺服器名稱或 ID，留空顯示全部"
+        )
         self.add_item(discord.ui.Label(text="關鍵字", component=self.keyword))
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
@@ -296,6 +327,7 @@ class ServerBrowser(OwnerView):
     def _goto(self, **changes):
         async def action(interaction: discord.Interaction) -> None:
             await self.change(interaction, **changes)
+
         return action
 
     async def _confirm(self, interaction: discord.Interaction) -> None:
@@ -316,7 +348,7 @@ class ServerBrowser(OwnerView):
     async def render(self) -> None:
         self.reset()
         if self.state in ("detail", "confirm") and self.bot.get_guild(self.guild_id) is None:
-            self.state = "list"          # it was left or removed in the meantime
+            self.state = "list"  # it was left or removed in the meantime
         if self.state == "detail":
             await self._detail()
         elif self.state == "confirm":
@@ -333,58 +365,75 @@ class ServerBrowser(OwnerView):
         guilds = self._guilds()
         pages = max(1, -(-len(guilds) // PAGE_SIZE))
         self.page = max(0, min(self.page, pages - 1))
-        chunk = guilds[self.page * PAGE_SIZE:(self.page + 1) * PAGE_SIZE]
-        lines = [f"`{n}.` **{short(g.name, 40)}**　{g.member_count or 0} 人　`{g.id}`"
-                 for n, g in enumerate(chunk, start=self.page * PAGE_SIZE + 1)]
-        self.heading(f"伺服器列表（共 {len(guilds)} 個）",
-                     (f"篩選：{short(self.keyword, 30)}\n" if self.keyword else "") + f"第 {self.page + 1}/{pages} 頁")
+        chunk = guilds[self.page * PAGE_SIZE : (self.page + 1) * PAGE_SIZE]
+        lines = [
+            f"`{n}.` **{short(g.name, 40)}**　{g.member_count or 0} 人　`{g.id}`"
+            for n, g in enumerate(chunk, start=self.page * PAGE_SIZE + 1)
+        ]
+        self.heading(
+            f"伺服器列表（共 {len(guilds)} 個）",
+            (f"篩選：{short(self.keyword, 30)}\n" if self.keyword else "") + f"第 {self.page + 1}/{pages} 頁",
+        )
         self.divider()
         self.text("\n".join(lines) or "沒有符合的伺服器。")
         if chunk:
             self.select(GuildSelect(chunk))
         self.divider()
-        self.buttons(make_button("上一頁", self._goto(page=self.page - 1), disabled=self.page == 0),
-                     make_button("下一頁", self._goto(page=self.page + 1), disabled=self.page >= pages - 1),
-                     make_button("搜尋", self._search), make_button("重新整理", self._goto()),
-                     make_button("返回後臺", self.back_to_backend))
+        self.buttons(
+            make_button("上一頁", self._goto(page=self.page - 1), disabled=self.page == 0),
+            make_button("下一頁", self._goto(page=self.page + 1), disabled=self.page >= pages - 1),
+            make_button("搜尋", self._search),
+            make_button("重新整理", self._goto()),
+            make_button("返回後臺", self.back_to_backend),
+        )
 
     async def _detail(self) -> None:
         guild = self.bot.get_guild(self.guild_id)
         self.heading(short(guild.name, 80), f"ID `{guild.id}`")
         self.divider()
-        self.text(f"**基本資料**\n擁有者：<@{guild.owner_id}>　成員：{guild.member_count or 0}\n"
-                  f"建立：{discord.utils.format_dt(guild.created_at, 'D')}"
-                  f"　文字頻道：{len(guild.text_channels)}　身分組：{len(guild.roles)}")
+        self.text(
+            f"**基本資料**\n擁有者：<@{guild.owner_id}>　成員：{guild.member_count or 0}\n"
+            f"建立：{discord.utils.format_dt(guild.created_at, 'D')}"
+            f"　文字頻道：{len(guild.text_channels)}　身分組：{len(guild.roles)}"
+        )
         me = guild.me
         if me is not None:
             perms = me.guild_permissions
             joined = discord.utils.format_dt(me.joined_at, "R") if me.joined_at else "未知"
-            self.text(f"**機器人在這裡**\n加入：{joined}\n管理員：{'是' if perms.administrator else '否'}"
-                      f"　管理身分組：{'是' if perms.manage_roles else '否'}"
-                      f"　附加檔案：{'是' if perms.attach_files else '否'}")
+            self.text(
+                f"**機器人在這裡**\n加入：{joined}\n管理員：{'是' if perms.administrator else '否'}"
+                f"　管理身分組：{'是' if perms.manage_roles else '否'}"
+                f"　附加檔案：{'是' if perms.attach_files else '否'}"
+            )
         try:
             welcome = await database.peek_settings("welcome", guild.id)
             leave = await database.peek_settings("leave", guild.id)
             autorole = await database.peek_settings("autorole", guild.id)
             access = await database.get_access(guild.id)
             auto = "未設定" if autorole is None else ("啟用" if autorole["enabled"] and autorole["role_id"] else "停用")
-            self.text(f"**設定**\n歡迎：{_feature(welcome)}\n離開：{_feature(leave)}\n自動身分組：{auto}\n"
-                      f"權限名單：{len(access['user'])} 位成員、{len(access['role'])} 個身分組")
+            self.text(
+                f"**設定**\n歡迎：{_feature(welcome)}\n離開：{_feature(leave)}\n自動身分組：{auto}\n"
+                f"權限名單：{len(access['user'])} 位成員、{len(access['role'])} 個身分組"
+            )
             if guild.id in await database.get_blocked():
                 self.text("**注意**\n這個伺服器在封鎖名單裡。")
         except database.DatabaseError:
             self.text("**設定**\n目前無法讀取資料庫。")
         self.divider()
-        self.buttons(make_button("離開伺服器", self._goto(state="confirm", mode="leave"), style=DANGER),
-                     make_button("離開並清除設定", self._goto(state="confirm", mode="wipe"), style=DANGER),
-                     make_button("離開並封鎖", self._goto(state="confirm", mode="block"), style=DANGER),
-                     make_button("返回列表", self._goto(state="list")))
+        self.buttons(
+            make_button("離開伺服器", self._goto(state="confirm", mode="leave"), style=DANGER),
+            make_button("離開並清除設定", self._goto(state="confirm", mode="wipe"), style=DANGER),
+            make_button("離開並封鎖", self._goto(state="confirm", mode="block"), style=DANGER),
+            make_button("返回列表", self._goto(state="list")),
+        )
 
     def _confirm_page(self) -> None:
         guild = self.bot.get_guild(self.guild_id)
-        what = {"leave": "只是離開。設定會保留，之後重新邀請就能繼續使用。",
-                "wipe": "離開，並刪除這個伺服器在資料庫裡的所有設定與自訂背景。",
-                "block": "離開、刪除所有設定，並加入封鎖名單（之後再被邀請會自動離開）。"}[self.mode]
+        what = {
+            "leave": "只是離開。設定會保留，之後重新邀請就能繼續使用。",
+            "wipe": "離開，並刪除這個伺服器在資料庫裡的所有設定與自訂背景。",
+            "block": "離開、刪除所有設定，並加入封鎖名單（之後再被邀請會自動離開）。",
+        }[self.mode]
         self.reset(config.WARNING_COLOR)
         self.heading("確定要離開嗎", f"**{short(guild.name, 60)}**（`{guild.id}`，{guild.member_count or 0} 位成員）")
         self.text(what)
@@ -398,8 +447,11 @@ class BlockModal(OwnerModal):
         super().__init__("封鎖伺服器")
         self.page = page
         self.server_id = discord.ui.TextInput(required=True, max_length=20, placeholder="15 到 20 位數字")
-        self.add_item(discord.ui.Label(text="伺服器 ID", description="目前在裡面就離開，之後被邀請也會自動離開",
-                                       component=self.server_id))
+        self.add_item(
+            discord.ui.Label(
+                text="伺服器 ID", description="目前在裡面就離開，之後被邀請也會自動離開", component=self.server_id
+            )
+        )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         guild_id = _parse_guild_id(self.server_id.value)
@@ -409,11 +461,13 @@ class BlockModal(OwnerModal):
         await interaction.response.defer()
         guild = self.page.bot.get_guild(guild_id)
         result = await database.add_blocked(guild_id, guild.name if guild else "（未知）")
-        note = {"added": f"已封鎖 `{guild_id}`。", "exists": f"`{guild_id}` 已經在封鎖名單裡。",
-                "full": "封鎖名單已滿。"}[result]
+        note = {
+            "added": f"已封鎖 `{guild_id}`。",
+            "exists": f"`{guild_id}` 已經在封鎖名單裡。",
+            "full": "封鎖名單已滿。",
+        }[result]
         if guild is not None and result != "full":
             note += "\n" + await leave_guild(self.page.bot, guild_id, "leave")
-        self.page.stop()
         await show(interaction, await BlockView.create(self.page.bot, self.page.opener))
         await interaction.followup.send(note, ephemeral=True)
 
@@ -430,13 +484,19 @@ class BlockView(OwnerView):
         view.divider()
         view.text(("\n".join(lines) + more) if lines else "封鎖名單是空的。")
         if shown:
-            view.menu = discord.ui.Select(placeholder="選擇要解除封鎖的伺服器", options=[
-                discord.SelectOption(label=short(name, 100) or str(gid), value=str(gid), description=f"ID {gid}")
-                for gid, name in shown])
+            view.menu = discord.ui.Select(
+                placeholder="選擇要解除封鎖的伺服器",
+                options=[
+                    discord.SelectOption(label=short(name, 100) or str(gid), value=str(gid), description=f"ID {gid}")
+                    for gid, name in shown
+                ],
+            )
             view.menu.callback = view._unblock
             view.select(view.menu)
         view.divider()
-        view.buttons(make_button("封鎖伺服器", view._block, style=DANGER), make_button("返回後臺", view.back_to_backend))
+        view.buttons(
+            make_button("封鎖伺服器", view._block, style=DANGER), make_button("返回後臺", view.back_to_backend)
+        )
         view.footer()
         return view
 
@@ -455,15 +515,25 @@ class LoadingModal(OwnerModal):
         super().__init__("更換載入圖片")
         self.page = page
         self.upload = discord.ui.FileUpload(required=True, min_values=1, max_values=1)
-        self.add_item(discord.ui.Label(
-            text="新的圖片", description=f"PNG、JPG、WebP 或 GIF，{config.MAX_BACKGROUND_BYTES // 1024 // 1024}MB 以內",
-            component=self.upload))
-        self.motion = discord.ui.Select(options=[
-            discord.SelectOption(label=label, value=key, default=key == "drift") for key, label in MOTIONS.items()])
+        self.add_item(
+            discord.ui.Label(
+                text="新的圖片",
+                description=f"PNG、JPG、WebP 或 GIF，{config.MAX_BACKGROUND_BYTES // 1024 // 1024}MB 以內",
+                component=self.upload,
+            )
+        )
+        self.motion = discord.ui.Select(
+            options=[
+                discord.SelectOption(label=label, value=key, default=key == "drift") for key, label in MOTIONS.items()
+            ]
+        )
         self.add_item(discord.ui.Label(text="單張圖片的動畫", component=self.motion))
-        self.transparent = discord.ui.Select(options=[
-            discord.SelectOption(label="把深色背景變成透明", value="yes", default=True),
-            discord.SelectOption(label="保留原本的背景", value="no")])
+        self.transparent = discord.ui.Select(
+            options=[
+                discord.SelectOption(label="把深色背景變成透明", value="yes", default=True),
+                discord.SelectOption(label="保留原本的背景", value="no"),
+            ]
+        )
         self.add_item(discord.ui.Label(text="背景", component=self.transparent))
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
@@ -475,8 +545,12 @@ class LoadingModal(OwnerModal):
         try:
             data = await attachment.read()
             async with imaging.RENDER_LOCK:
-                gif = await asyncio.to_thread(imaging.process_loading, data, transparent=self.transparent.values[0] == "yes",
-                                              motion=self.motion.values[0])
+                gif = await asyncio.to_thread(
+                    imaging.process_loading,
+                    data,
+                    transparent=self.transparent.values[0] == "yes",
+                    motion=self.motion.values[0],
+                )
             del data
             await database.set_asset("loading", gif)
         except imaging.BackgroundError as exc:
@@ -485,7 +559,6 @@ class LoadingModal(OwnerModal):
         except discord.HTTPException:
             await interaction.followup.send("無法下載附件，請稍後再試。", ephemeral=True)
             return
-        self.page.stop()
         await show(interaction, await LoadingView.create(self.page.bot, self.page.opener))
         await self.page.preview(interaction, f"已更新（{len(gif) // 1024} KB，存在資料庫，重啟或換主機都不會消失）。")
 
@@ -498,8 +571,13 @@ class LoadingView(OwnerView):
         view.has_custom = custom is not None
         view.heading("載入圖片", "「正在產生歡迎圖片」訊息旁邊的透明 GIF")
         view.divider()
-        view.item("目前使用", f"自訂圖片（{len(custom) // 1024} KB）" if custom else "內建預設圖", "上傳新圖片",
-                  view._upload, style=PRIMARY)
+        view.item(
+            "目前使用",
+            f"自訂圖片（{len(custom) // 1024} KB）" if custom else "內建預設圖",
+            "上傳新圖片",
+            view._upload,
+            style=PRIMARY,
+        )
         view.item("預覽", "看目前使用的圖片", "預覽", view._preview_click)
         view.item("還原預設", "改回內建的預設圖", "還原", view._reset, disabled=not view.has_custom)
         view.divider()
@@ -534,7 +612,9 @@ class GenerateModal(OwnerModal):
         super().__init__("產生序號")
         self.page = page
         self.count = discord.ui.TextInput(default="5", required=True, max_length=2, placeholder="1 到 50")
-        self.add_item(discord.ui.Label(text="要產生幾組", description="1 到 50，產生後會直接存進資料庫", component=self.count))
+        self.add_item(
+            discord.ui.Label(text="要產生幾組", description="1 到 50，產生後會直接存進資料庫", component=self.count)
+        )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         text = self.count.value.strip()
@@ -544,19 +624,23 @@ class GenerateModal(OwnerModal):
         await interaction.response.defer()
         keys = list(dict.fromkeys(premium.generate_key() for _ in range(int(text))))
         added = await database.add_keys(keys)
-        self.page.stop()
         await show(interaction, await KeysView.create(self.page.bot, self.page.opener))
-        await interaction.followup.send(f"已產生並存入 {added} 組序號，只有這一次會顯示，請自己複製保存：\n```\n"
-                                        + "\n".join(keys) + "\n```", ephemeral=True)
+        await interaction.followup.send(
+            f"已產生並存入 {added} 組序號，只有這一次會顯示，請自己複製保存：\n```\n" + "\n".join(keys) + "\n```",
+            ephemeral=True,
+        )
 
 
 class ImportModal(OwnerModal):
     def __init__(self, page: "KeysView") -> None:
         super().__init__("匯入序號")
         self.page = page
-        self.keys = discord.ui.TextInput(style=discord.TextStyle.paragraph, required=True, max_length=4000,
-                                         placeholder="XXXXXX-XXXXXX-XXXXXX-XXX")
-        self.add_item(discord.ui.Label(text="序號", description="每行一組，也可以用空白或逗號隔開", component=self.keys))
+        self.keys = discord.ui.TextInput(
+            style=discord.TextStyle.paragraph, required=True, max_length=4000, placeholder="XXXXXX-XXXXXX-XXXXXX-XXX"
+        )
+        self.add_item(
+            discord.ui.Label(text="序號", description="每行一組，也可以用空白或逗號隔開", component=self.keys)
+        )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         keys, bad = premium.extract_keys(self.keys.value)
@@ -565,10 +649,10 @@ class ImportModal(OwnerModal):
             return
         await interaction.response.defer()
         added = await database.add_keys(keys)
-        self.page.stop()
         await show(interaction, await KeysView.create(self.page.bot, self.page.opener))
-        await interaction.followup.send(f"新增了 {added} 組序號；{len(keys) - added} 組已經存在，{bad} 段格式不符被略過。",
-                                        ephemeral=True)
+        await interaction.followup.send(
+            f"新增了 {added} 組序號；{len(keys) - added} 組已經存在，{bad} 段格式不符被略過。", ephemeral=True
+        )
 
 
 class KeysView(OwnerView):
@@ -612,20 +696,39 @@ class PremiumGuildsView(OwnerView):
         for row in shown:
             guild = bot.get_guild(row["guild_id"])
             name = short(guild.name, 30) if guild else "機器人不在這裡"
-            lines.append(f"**{name}**　`{row['guild_id']}`\n啟用：<t:{row['activated_at']}:D>　由 <@{row['activated_by']}>　序號尾碼 {row['key_tail']}")
+            lines.append(
+                f"**{name}**　`{row['guild_id']}`\n啟用：<t:{row['activated_at']}:D>　由 <@{row['activated_by']}>　序號尾碼 {row['key_tail']}"
+            )
         view.text("\n\n".join(lines) if lines else "目前沒有。")
         if len(rows) > len(shown):
             view.text(f"還有 {len(rows) - len(shown)} 個沒有列出。")
         if selected is not None and selected in view.rows:
             view.divider()
             view.text(f"確定要取消 `{selected}` 的進階功能嗎？序號不會恢復，需要重新取得新的序號才能再啟用。")
-            view.buttons(make_button("確認取消啟用", view._confirm(selected), style=DANGER),
-                         make_button("不取消", view._back_to_list))
+            view.buttons(
+                make_button("確認取消啟用", view._confirm(selected), style=DANGER),
+                make_button("不取消", view._back_to_list),
+            )
         else:
             if shown:
-                view.menu = discord.ui.Select(placeholder="選擇要取消啟用的伺服器", options=[
-                    discord.SelectOption(label=short((bot.get_guild(r["guild_id"]).name if bot.get_guild(r["guild_id"]) else "（機器人不在這裡）"), 100),
-                                         value=str(r["guild_id"]), description=f"ID {r['guild_id']}") for r in shown])
+                view.menu = discord.ui.Select(
+                    placeholder="選擇要取消啟用的伺服器",
+                    options=[
+                        discord.SelectOption(
+                            label=short(
+                                (
+                                    bot.get_guild(r["guild_id"]).name
+                                    if bot.get_guild(r["guild_id"])
+                                    else "（機器人不在這裡）"
+                                ),
+                                100,
+                            ),
+                            value=str(r["guild_id"]),
+                            description=f"ID {r['guild_id']}",
+                        )
+                        for r in shown
+                    ],
+                )
                 view.menu.callback = view._pick
                 view.select(view.menu)
             view.divider()
@@ -643,6 +746,7 @@ class PremiumGuildsView(OwnerView):
             await database.revoke_premium(guild_id)
             await self.go(interaction, await PremiumGuildsView.create(self.bot, self.opener))
             await interaction.followup.send(f"已取消 `{guild_id}` 的進階功能。", ephemeral=True)
+
         return callback
 
     async def _back_to_list(self, interaction: discord.Interaction) -> None:

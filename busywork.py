@@ -9,6 +9,7 @@ Honest limits, because they matter on a 0.1 CPU host:
 - It uses real CPU time. The default is 1% of one core, capped at 5%.
 - Turn it off with KEEP_BUSY=false.
 """
+
 import asyncio
 import contextlib
 import logging
@@ -19,9 +20,9 @@ import config
 
 log = logging.getLogger(__name__)
 
-SLICE_SECONDS = 0.01        # work in 10 ms slices so the event loop is never blocked for long
+SLICE_SECONDS = 0.01  # work in 10 ms slices so the event loop is never blocked for long
 MAX_PERCENT = 5.0
-_BASES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)   # deterministic below ~3.3e24
+_BASES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)  # deterministic below ~3.3e24
 
 _active_jobs = 0
 

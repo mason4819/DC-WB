@@ -1,4 +1,5 @@
 """Leave page of the /設定 panel."""
+
 import discord
 
 import config
@@ -17,15 +18,23 @@ class LeaveView(PanelView):
         view.settings = s
         view.heading("離開系統", "成員離開時發送訊息")
         view.divider()
-        view.item("狀態", on_off(s["enabled"]), "停用" if s["enabled"] else "啟用", view._toggle("enabled"),
-                  style=DANGER if s["enabled"] else SUCCESS)
+        view.item(
+            "狀態",
+            on_off(s["enabled"]),
+            "停用" if s["enabled"] else "啟用",
+            view._toggle("enabled"),
+            style=DANGER if s["enabled"] else SUCCESS,
+        )
         view.item("訊息樣式", style_label(s["use_embed"]), "切換樣式", view._toggle("use_embed"))
         view.item("訊息內容", message_field(s["message"]), "編輯", view._edit_message, style=PRIMARY)
         view.divider()
 
         channel = opener.guild.get_channel(s["channel_id"]) if s["channel_id"] else None
-        view.channel_menu = discord.ui.ChannelSelect(channel_types=TEXT_CHANNELS, placeholder="選擇離開頻道",
-                                                     default_values=[channel] if channel is not None else [])
+        view.channel_menu = discord.ui.ChannelSelect(
+            channel_types=TEXT_CHANNELS,
+            placeholder="選擇離開頻道",
+            default_values=[channel] if channel is not None else [],
+        )
         view.channel_menu.callback = view._pick_channel
         view.select(view.channel_menu)
         view.divider()
@@ -45,6 +54,7 @@ class LeaveView(PanelView):
             await interaction.response.defer()
             await database.update_settings("leave", interaction.guild_id, **{field: 0 if self.settings[field] else 1})
             await self.go(interaction, await LeaveView.create(self.bot, self.opener))
+
         return callback
 
     async def _pick_channel(self, interaction: discord.Interaction) -> None:
@@ -54,8 +64,8 @@ class LeaveView(PanelView):
 
     async def _edit_message(self, interaction: discord.Interaction) -> None:
         async def rebuild() -> PanelView:
-            self.stop()
             return await LeaveView.create(self.bot, self.opener)
+
         await interaction.response.send_modal(MessageModal("leave", "編輯離開訊息", self.settings["message"], rebuild))
 
     async def _test(self, interaction: discord.Interaction) -> None:

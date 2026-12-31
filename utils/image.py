@@ -16,6 +16,7 @@ opened fonts (a few dozen at most), which characters each font has, the thin lin
 theme (about 2 MB each, four themes) and the avatar mask. That saves re-reading fonts and redrawing
 the same lines for every new member.
 """
+
 import asyncio
 import functools
 import io
@@ -43,13 +44,41 @@ W, H = config.IMAGE_WIDTH, config.IMAGE_HEIGHT
 # --- Themes: a black-and-white family. bg = background, fg = main text and rings,
 # --- muted = secondary text, line = hairlines, embed = colour of the Discord embed stripe.
 THEMES = {
-    "black":    {"label": "黑色", "bg": (10, 10, 11),    "fg": (245, 245, 244), "muted": (145, 148, 154), "line": (58, 60, 66),    "embed": 0xF5F5F4},
-    "charcoal": {"label": "深灰", "bg": (31, 33, 37),    "fg": (240, 241, 243), "muted": (155, 160, 168), "line": (74, 78, 86),    "embed": 0xF0F1F3},
-    "white":    {"label": "白色", "bg": (247, 247, 245),  "fg": (14, 14, 15),    "muted": (104, 107, 113), "line": (206, 207, 211), "embed": 0x0E0E0F},
-    "silver":   {"label": "淺灰", "bg": (227, 229, 232),  "fg": (22, 24, 28),    "muted": (92, 97, 105),   "line": (176, 180, 186), "embed": 0x16181C},
+    "black": {
+        "label": "黑色",
+        "bg": (10, 10, 11),
+        "fg": (245, 245, 244),
+        "muted": (145, 148, 154),
+        "line": (58, 60, 66),
+        "embed": 0xF5F5F4,
+    },
+    "charcoal": {
+        "label": "深灰",
+        "bg": (31, 33, 37),
+        "fg": (240, 241, 243),
+        "muted": (155, 160, 168),
+        "line": (74, 78, 86),
+        "embed": 0xF0F1F3,
+    },
+    "white": {
+        "label": "白色",
+        "bg": (247, 247, 245),
+        "fg": (14, 14, 15),
+        "muted": (104, 107, 113),
+        "line": (206, 207, 211),
+        "embed": 0x0E0E0F,
+    },
+    "silver": {
+        "label": "淺灰",
+        "bg": (227, 229, 232),
+        "fg": (22, 24, 28),
+        "muted": (92, 97, 105),
+        "line": (176, 180, 186),
+        "embed": 0x16181C,
+    },
 }
 DEFAULT_THEME = "black"
-BACKGROUND_TINT = 0.70       # how strongly the theme colour covers a background image
+BACKGROUND_TINT = 0.70  # how strongly the theme colour covers a background image
 
 
 def get_theme(name: Optional[str]) -> dict:
@@ -65,9 +94,9 @@ FRAME_INSET = 20
 AVATAR_CENTRE = (186, 203)
 AVATAR_RADIUS = 84
 TEXT_X = 336
-TEXT_MAX_WIDTH = 484                    # the vertical line sits at x = 846
+TEXT_MAX_WIDTH = 484  # the vertical line sits at x = 846
 DIVIDER_X = 846
-NUMBER_CENTRE_X = (DIVIDER_X + W - FRAME_INSET) // 2     # middle of the right zone
+NUMBER_CENTRE_X = (DIVIDER_X + W - FRAME_INSET) // 2  # middle of the right zone
 NUMBER_MAX_WIDTH = 270
 
 
@@ -78,8 +107,15 @@ class BackgroundError(ValueError):
 # Font families are tried in this order. Any other font file placed in
 # assets/fonts is tried afterwards (alphabetical), so adding a font is just
 # copying a .ttf/.otf file into that folder.
-FONT_PRIORITY = ("NotoSansTC", "NotoSansSC", "NotoSansJP", "NotoSansKR",
-                 "NotoSansSymbols", "NotoSansSymbols2", "NotoEmoji")
+FONT_PRIORITY = (
+    "NotoSansTC",
+    "NotoSansSC",
+    "NotoSansJP",
+    "NotoSansKR",
+    "NotoSansSymbols",
+    "NotoSansSymbols2",
+    "NotoEmoji",
+)
 
 Glyph = tuple[str, ImageFont.FreeTypeFont]
 
@@ -200,8 +236,9 @@ def _glyphs_width(glyphs: list[Glyph], spacing: int = 0) -> float:
     return sum(font.getlength(ch) for ch, font in glyphs) + spacing * max(len(glyphs) - 1, 0)
 
 
-def _fit_text(bold: bool, text: str, base_size: int, max_width: int, min_size: int,
-              spacing: int = 0) -> tuple[_FontSet, list[Glyph]]:
+def _fit_text(
+    bold: bool, text: str, base_size: int, max_width: int, min_size: int, spacing: int = 0
+) -> tuple[_FontSet, list[Glyph]]:
     """Shrink the font until the text fits; add an ellipsis if it still does not."""
     size = base_size
     while True:
@@ -220,17 +257,27 @@ def _fit_text(bold: bool, text: str, base_size: int, max_width: int, min_size: i
     return fonts, glyphs + ellipsis
 
 
-def _draw_glyphs(draw: ImageDraw.ImageDraw, x: float, baseline: float, glyphs: list[Glyph],
-                 fill, spacing: int = 0) -> None:
+def _draw_glyphs(
+    draw: ImageDraw.ImageDraw, x: float, baseline: float, glyphs: list[Glyph], fill, spacing: int = 0
+) -> None:
     """Draw glyph by glyph on a shared baseline so mixed fonts line up."""
     for ch, font in glyphs:
         draw.text((x, baseline), ch, font=font, fill=fill, anchor="ls")
         x += font.getlength(ch) + spacing
 
 
-def _draw_line(draw: ImageDraw.ImageDraw, x: float, centre_y: float, text: str, bold: bool,
-               base_size: int, min_size: int, fill, max_width: int = TEXT_MAX_WIDTH,
-               spacing: int = 0) -> bool:
+def _draw_line(
+    draw: ImageDraw.ImageDraw,
+    x: float,
+    centre_y: float,
+    text: str,
+    bold: bool,
+    base_size: int,
+    min_size: int,
+    fill,
+    max_width: int = TEXT_MAX_WIDTH,
+    spacing: int = 0,
+) -> bool:
     """Fit and draw one line. Returns False if nothing drawable was left."""
     fonts, glyphs = _fit_text(bold, text, base_size, max_width, min_size, spacing)
     if not glyphs:
@@ -288,7 +335,7 @@ def _load_background(background: Union[Path, bytes, None], theme: dict) -> Image
             return plain
         with source:
             picture = ImageOps.fit(source.convert("RGB"), (W, H), RESAMPLE)
-        grey = ImageOps.grayscale(picture).convert("RGB")      # keep the whole look black and white
+        grey = ImageOps.grayscale(picture).convert("RGB")  # keep the whole look black and white
         picture.close()
         picture = grey
         tinted = Image.blend(picture, plain, BACKGROUND_TINT)
@@ -334,8 +381,9 @@ def _line_layer_bytes(fg_rgb: tuple, line_rgb: tuple) -> bytes:
     return data
 
 
-def _paste_outlined(canvas: Image.Image, text: str, font: ImageFont.FreeTypeFont,
-                    centre: tuple[int, int], colour, stroke: int = 2) -> None:
+def _paste_outlined(
+    canvas: Image.Image, text: str, font: ImageFont.FreeTypeFont, centre: tuple[int, int], colour, stroke: int = 2
+) -> None:
     """Draw outlined (hollow) text: the stroked glyph minus the plain glyph."""
     left, top, right, bottom = font.getbbox(text, anchor="ls", stroke_width=stroke)
     pad = 4
@@ -353,10 +401,17 @@ def _paste_outlined(canvas: Image.Image, text: str, font: ImageFont.FreeTypeFont
 
 
 # --- Public API ------------------------------------------------------------
-def build_welcome_image(avatar_bytes: Optional[bytes], display_name: str, server_name: str,
-                        member_count: int, background: Union[Path, bytes, None] = None,
-                        alt_name: str = "", theme: str = DEFAULT_THEME, title: str = "WELCOME",
-                        subtitle: str = "歡迎加入 {server}") -> io.BytesIO:
+def build_welcome_image(
+    avatar_bytes: Optional[bytes],
+    display_name: str,
+    server_name: str,
+    member_count: int,
+    background: Union[Path, bytes, None] = None,
+    alt_name: str = "",
+    theme: str = DEFAULT_THEME,
+    title: str = "WELCOME",
+    subtitle: str = "歡迎加入 {server}",
+) -> io.BytesIO:
     """Render the welcome image and return it as an in-memory PNG.
 
     alt_name (the plain username) is used when the display name has no drawable characters.
@@ -389,8 +444,16 @@ def build_welcome_image(avatar_bytes: Optional[bytes], display_name: str, server
             _draw_line(draw, TEXT_X, 176, sanitize_text(alt_name) or "新成員", True, 60, 30, fg)
 
         server = sanitize_text(server_name) or "伺服器"
-        _draw_line(draw, TEXT_X, 262, sanitize_text(subtitle).replace("{server}", server) or f"歡迎加入 {server}",
-                   False, 28, 18, fg)
+        _draw_line(
+            draw,
+            TEXT_X,
+            262,
+            sanitize_text(subtitle).replace("{server}", server) or f"歡迎加入 {server}",
+            False,
+            28,
+            18,
+            fg,
+        )
 
         # 4. Member number: small label and outlined digits on the right
         _draw_line(draw, NUMBER_CENTRE_X - 38, 150, "MEMBER", True, 16, 16, muted, spacing=7)
@@ -422,7 +485,7 @@ def process_background(data: bytes) -> bytes:
             if source.width * source.height > limit:
                 raise BackgroundError(f"這張圖片的像素太多（上限約 {limit // 1_000_000} 百萬像素），請縮小後再上傳。")
             source.draft("RGB", (W, H))  # JPEG: decode at a reduced size that is still big enough
-            rgb = source if source.mode == "RGB" else source.convert("RGB")   # no extra copy when already RGB
+            rgb = source if source.mode == "RGB" else source.convert("RGB")  # no extra copy when already RGB
             fitted = ImageOps.fit(rgb, (W, H), RESAMPLE)
             if rgb is not source:
                 rgb.close()
@@ -445,14 +508,14 @@ def process_background(data: bytes) -> bytes:
 
 
 # --- Loading thumbnail (transparent GIF) -------------------------------------
-ALPHA_CUTOFF = 64          # GIF only knows "transparent" or "opaque"; soft edges are cut here
-KEY_CUTOFF = 28            # brightness below this counts as background when keying out black
+ALPHA_CUTOFF = 64  # GIF only knows "transparent" or "opaque"; soft edges are cut here
+KEY_CUTOFF = 28  # brightness below this counts as background when keying out black
 FRAME_MS = 80
 ROTATE_FRAMES = 24
 MOTIONS = ("drift", "rotate", "none")
-DRIFT_FRAMES = 36          # 36 frames x 100 ms = a slow 3.6 second loop
+DRIFT_FRAMES = 36  # 36 frames x 100 ms = a slow 3.6 second loop
 DRIFT_MS = 100
-DRIFT_WORK_SIZE = 600      # a single picture is animated at this size at most
+DRIFT_WORK_SIZE = 600  # a single picture is animated at this size at most
 DRIFT_AMPLITUDE = (6, 16)  # how far a star wanders (pixels at that size)
 DRIFT_MAX_BLOBS = 800
 
@@ -502,11 +565,11 @@ def _find_blobs(base: Image.Image) -> list[list[tuple[int, int]]]:
 
 def _make_sprites(base: Image.Image) -> list[tuple]:
     """Cut every blob out as its own small image and give it a private, closed, slow path."""
-    rng = random.Random(7)                       # fixed seed: the same picture always animates the same way
+    rng = random.Random(7)  # fixed seed: the same picture always animates the same way
     width, height = base.size
     blobs = _find_blobs(base)
     if len(blobs) > DRIFT_MAX_BLOBS:
-        blobs = []                               # too many pieces (a photo, not stars): keep it still
+        blobs = []  # too many pieces (a photo, not stars): keep it still
     sprites = []
     for points in blobs:
         xs, ys = [p[0] for p in points], [p[1] for p in points]
@@ -518,11 +581,20 @@ def _make_sprites(base: Image.Image) -> list[tuple]:
         sprite = base.crop((left, top, right, bottom))
         sprite.putalpha(ImageChops.darker(sprite.getchannel("A"), mask))
         mask.close()
-        still = (right - left) * (bottom - top) > width * height * 0.25    # a big shape (logo) stays put
-        sprites.append((sprite, left, top,
-                        0 if still else rng.uniform(*DRIFT_AMPLITUDE), 0 if still else rng.uniform(*DRIFT_AMPLITUDE),
-                        rng.choice((1, 1, 2)), rng.choice((1, 1, 2)),
-                        rng.uniform(0, 2 * math.pi), rng.uniform(0, 2 * math.pi)))
+        still = (right - left) * (bottom - top) > width * height * 0.25  # a big shape (logo) stays put
+        sprites.append(
+            (
+                sprite,
+                left,
+                top,
+                0 if still else rng.uniform(*DRIFT_AMPLITUDE),
+                0 if still else rng.uniform(*DRIFT_AMPLITUDE),
+                rng.choice((1, 1, 2)),
+                rng.choice((1, 1, 2)),
+                rng.uniform(0, 2 * math.pi),
+                rng.uniform(0, 2 * math.pi),
+            )
+        )
     return sprites
 
 
@@ -542,8 +614,12 @@ def _drift_frames(size: tuple[int, int], sprites: list[tuple]) -> Iterator[Image
         t = 2 * math.pi * number / DRIFT_FRAMES
         frame = Image.new("RGBA", size, (0, 0, 0, 0))
         for sprite, left, top, amp_x, amp_y, kx, ky, phase_x, phase_y in sprites:
-            _blit(frame, sprite, left + round(amp_x * math.sin(kx * t + phase_x)),
-                  top + round(amp_y * math.sin(ky * t + phase_y)))
+            _blit(
+                frame,
+                sprite,
+                left + round(amp_x * math.sin(kx * t + phase_x)),
+                top + round(amp_y * math.sin(ky * t + phase_y)),
+            )
         yield frame
 
 
@@ -563,26 +639,36 @@ def _gif_frames(frames: Iterator[Image.Image], size: int, durations: list[int]) 
     tile = min(size, max(48, 480 // cols))
     mosaic = Image.new("RGB", (tile * cols, tile * (-(-len(flat) // cols))))
     for number, small in enumerate(flat):
-        mosaic.paste(small.convert("RGB").resize((tile, tile), RESAMPLE), ((number % cols) * tile, (number // cols) * tile))
+        mosaic.paste(
+            small.convert("RGB").resize((tile, tile), RESAMPLE), ((number % cols) * tile, (number // cols) * tile)
+        )
     palette_source = mosaic.quantize(colors=255, method=Image.Quantize.MEDIANCUT)
     mosaic.close()
     indexed = []
     for small in flat:
         frame_p = small.convert("RGB").quantize(palette=palette_source, dither=Image.Dither.NONE)
         hole = small.getchannel("A").point(lambda v: 255 if v < ALPHA_CUTOFF else 0)
-        frame_p.paste(255, mask=hole)          # palette index 255 = transparent
+        frame_p.paste(255, mask=hole)  # palette index 255 = transparent
         indexed.append(frame_p)
         hole.close()
     buffer = io.BytesIO()
-    indexed[0].save(buffer, format="GIF", save_all=True, append_images=indexed[1:], duration=durations,
-                    loop=0, transparency=255, disposal=2, optimize=False)
+    indexed[0].save(
+        buffer,
+        format="GIF",
+        save_all=True,
+        append_images=indexed[1:],
+        duration=durations,
+        loop=0,
+        transparency=255,
+        disposal=2,
+        optimize=False,
+    )
     for image in flat + indexed + [palette_source]:
         image.close()
     return buffer.getvalue()
 
 
-def process_loading(data: bytes, *, transparent: bool = True, motion: str = "none",
-                    rotate: bool = False) -> bytes:
+def process_loading(data: bytes, *, transparent: bool = True, motion: str = "none", rotate: bool = False) -> bytes:
     """Turn an uploaded picture (PNG, JPG, WebP or GIF, still or animated) into a small GIF.
 
     transparent: make a dark background see-through (images that already have transparency keep it).
@@ -600,14 +686,14 @@ def process_loading(data: bytes, *, transparent: bool = True, motion: str = "non
                 raise BackgroundError("只支援 PNG、JPG、WebP 或 GIF 圖片。")
             if source.width * source.height > config.LOADING_MAX_PIXELS:
                 raise BackgroundError("這張圖片的像素太多，載入圖用不到這麼大，請縮小到約 2400×2400 以內再上傳。")
-            source.draft("RGB", (DRIFT_WORK_SIZE, DRIFT_WORK_SIZE))     # JPEG: decode small
+            source.draft("RGB", (DRIFT_WORK_SIZE, DRIFT_WORK_SIZE))  # JPEG: decode small
             total = getattr(source, "n_frames", 1)
-            step = max(1, -(-total // config.LOADING_MAX_FRAMES))        # keep at most 40 frames
+            step = max(1, -(-total // config.LOADING_MAX_FRAMES))  # keep at most 40 frames
             frames, durations = [], []
             for index in range(0, total, step):
                 source.seek(index)
                 raw = source.convert("RGBA")
-                if max(raw.size) > DRIFT_WORK_SIZE:                    # work at a small size from here on
+                if max(raw.size) > DRIFT_WORK_SIZE:  # work at a small size from here on
                     shrunk = ImageOps.contain(raw, (DRIFT_WORK_SIZE, DRIFT_WORK_SIZE), RESAMPLE)
                     raw.close()
                     raw = shrunk
@@ -637,7 +723,7 @@ def process_loading(data: bytes, *, transparent: bool = True, motion: str = "non
             else:
                 make_frames = lambda: _rotate_frames(base)
                 durations = [FRAME_MS] * ROTATE_FRAMES
-        for size in (config.LOADING_SIZE, 200, 160, 128):                  # shrink until it is small enough
+        for size in (config.LOADING_SIZE, 200, 160, 128):  # shrink until it is small enough
             result = _gif_frames(make_frames(), size, durations)
             if len(result) <= config.LOADING_MAX_BYTES:
                 return result

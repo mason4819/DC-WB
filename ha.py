@@ -12,6 +12,7 @@ Safety rules that prevent two hosts from answering at the same time:
   so the other host takes over in about CHECK_INTERVAL seconds instead of 45.
 Members who join during a hard failure (up to about a minute) are not welcomed.
 """
+
 import asyncio
 import logging
 import time
@@ -23,28 +24,37 @@ from utils import remote
 
 log = logging.getLogger(__name__)
 
-active_supervisor: Optional["Supervisor"] = None   # set by bot.py so the back office can ask for a handover
+active_supervisor: Optional["Supervisor"] = None  # set by bot.py so the back office can ask for a handover
 
 LEASE_TTL = 45
 CHECK_INTERVAL = 10
 FENCE_AFTER = 30
 CRASH_COOLDOWN = 30
-PEER_DOWN_INTERVAL = 60      # the other host is not answering: look again every minute
-PEER_UP_INTERVAL = 300       # both hosts are up: every 5 minutes
+PEER_DOWN_INTERVAL = 60  # the other host is not answering: look again every minute
+PEER_UP_INTERVAL = 300  # both hosts are up: every 5 minutes
 
 # What this host last learned about the other one. Shown by /status and the back office.
-peer: dict = {"up": None, "since": None, "checked": None, "name": None, "role": None}   # times are unix seconds
+peer: dict = {"up": None, "since": None, "checked": None, "name": None, "role": None}  # times are unix seconds
 
 
 class Supervisor:
     """Starts and stops the Discord bot depending on who owns the lease."""
 
-    def __init__(self, holder: str, make_bot: Callable[[], object],
-                 acquire: Callable[[str, int], Awaitable[bool]],
-                 release: Callable[[str], Awaitable[None]], *, fatal: tuple = (),
-                 on_activate: Optional[Callable[[], None]] = None,
-                 ttl: float = LEASE_TTL, interval: float = CHECK_INTERVAL, fence: float = FENCE_AFTER,
-                 crash_cooldown: float = CRASH_COOLDOWN, call_timeout: float = 12.0) -> None:
+    def __init__(
+        self,
+        holder: str,
+        make_bot: Callable[[], object],
+        acquire: Callable[[str, int], Awaitable[bool]],
+        release: Callable[[str], Awaitable[None]],
+        *,
+        fatal: tuple = (),
+        on_activate: Optional[Callable[[], None]] = None,
+        ttl: float = LEASE_TTL,
+        interval: float = CHECK_INTERVAL,
+        fence: float = FENCE_AFTER,
+        crash_cooldown: float = CRASH_COOLDOWN,
+        call_timeout: float = 12.0,
+    ) -> None:
         self.holder = holder
         self.role = "standby"
         self.fatal_error: Optional[BaseException] = None
@@ -117,7 +127,7 @@ class Supervisor:
                     await self._sleep(stop)
                     continue
                 if self._task is None and time.monotonic() < cooldown_until:
-                    await self._sleep(stop)   # cooling down: do not renew the lease, let the other host take it
+                    await self._sleep(stop)  # cooling down: do not renew the lease, let the other host take it
                     continue
 
                 held = await self._check()
@@ -160,9 +170,13 @@ def _clean_name(value: object) -> Optional[str]:
     return text or None
 
 
-async def heartbeat(stop: asyncio.Event, *, up_interval: float = PEER_UP_INTERVAL,
-                    down_interval: float = PEER_DOWN_INTERVAL,
-                    check: Callable[[], Awaitable[Optional[dict]]] = remote.check_peer) -> None:
+async def heartbeat(
+    stop: asyncio.Event,
+    *,
+    up_interval: float = PEER_UP_INTERVAL,
+    down_interval: float = PEER_DOWN_INTERVAL,
+    check: Callable[[], Awaitable[Optional[dict]]] = remote.check_peer,
+) -> None:
     """Watch the other host.
 
     The two hosts rarely start at the same time, so while the other one is not answering
@@ -176,14 +190,17 @@ async def heartbeat(stop: asyncio.Event, *, up_interval: float = PEER_UP_INTERVA
         is_up = info is not None
         now = time.time()
         peer["checked"] = now
-        peer["name"] = _clean_name(info.get("node")) if info else peer["name"]   # remember the name while it is down
-        peer["role"] = (info.get("role") if info else None)
+        peer["name"] = _clean_name(info.get("node")) if info else peer["name"]  # remember the name while it is down
+        peer["role"] = info.get("role") if info else None
         if is_up != peer["up"]:
             if is_up:
                 log.info("The other host (%s) is reachable. Checking every %d s.", config.PEER_URL, up_interval)
             else:
-                log.warning("The other host (%s) is not reachable. Checking every %d s until it is back.",
-                            config.PEER_URL, down_interval)
+                log.warning(
+                    "The other host (%s) is not reachable. Checking every %d s until it is back.",
+                    config.PEER_URL,
+                    down_interval,
+                )
             peer["up"], peer["since"] = is_up, now
         try:
             await asyncio.wait_for(stop.wait(), up_interval if is_up else down_interval)

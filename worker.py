@@ -9,6 +9,7 @@ Environment:
 
 Run with:  python worker.py
 """
+
 import logging
 import os
 import sys
@@ -20,8 +21,9 @@ import webapp
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-                        stream=sys.stdout)
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)-8s %(name)s: %(message)s", stream=sys.stdout
+    )
     if not config.IMAGE_WORKER_SECRET:
         sys.exit("IMAGE_WORKER_SECRET is missing. Set the same value on the bot and on the worker.")
     port = config.PORT or int(os.getenv("WORKER_PORT") or 8080)

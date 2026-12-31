@@ -5,6 +5,8 @@ box with text, and the button that changes each setting sits right next to that 
 Every page is a LayoutView, and moving between pages edits that same message, so nothing piles
 up in the chat. No emoji anywhere.
 """
+
+import asyncio
 import logging
 from typing import Awaitable, Callable, Optional
 
@@ -16,7 +18,7 @@ from utils.access import AccessCheckFailed, is_authorized, is_bot_owner
 
 log = logging.getLogger(__name__)
 
-TIMEOUT = 840            # an interaction token lives 15 minutes, so stop a little before that
+TIMEOUT = 840  # an interaction token lives 15 minutes, so stop a little before that
 MODAL_TIMEOUT = 600
 Callback = Callable[[discord.Interaction], Awaitable[None]]
 PRIMARY, SECONDARY = discord.ButtonStyle.primary, discord.ButtonStyle.secondary
@@ -24,15 +26,21 @@ SUCCESS, DANGER = discord.ButtonStyle.success, discord.ButtonStyle.danger
 
 
 def short(text: str, limit: int) -> str:
-    return text if len(text) <= limit else text[:limit - 1] + "…"
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def on_off(value) -> str:
     return "已啟用" if value else "已停用"
 
 
-def make_button(label: str, callback: Optional[Callback] = None, *, style: discord.ButtonStyle = SECONDARY,
-                disabled: bool = False, url: Optional[str] = None) -> discord.ui.Button:
+def make_button(
+    label: str,
+    callback: Optional[Callback] = None,
+    *,
+    style: discord.ButtonStyle = SECONDARY,
+    disabled: bool = False,
+    url: Optional[str] = None,
+) -> discord.ui.Button:
     button = discord.ui.Button(label=label, style=style, disabled=disabled, url=url)
     if callback is not None:
         button.callback = callback
@@ -66,7 +74,8 @@ class PanelView(discord.ui.LayoutView):
     def __init__(self, bot, opener: discord.Interaction, *, accent: Optional[int] = None) -> None:
         super().__init__(timeout=TIMEOUT)
         self.bot = bot
-        self.opener = opener            # the /設定 interaction: its response is the message every page edits
+        self.editor: Optional[Callable[[], Awaitable[object]]] = None  # edits the panel with the newest token
+        self.opener = opener  # the /設定 interaction: its response is the message every page edits
         self.reset(accent)
 
     def reset(self, accent: Optional[int] = None) -> None:
@@ -85,11 +94,22 @@ class PanelView(discord.ui.LayoutView):
     def divider(self) -> None:
         self.box.add_item(discord.ui.Separator())
 
-    def item(self, title: str, value: str, label: str, callback: Callback, *, style: discord.ButtonStyle = SECONDARY,
-             disabled: bool = False) -> None:
+    def item(
+        self,
+        title: str,
+        value: str,
+        label: str,
+        callback: Callback,
+        *,
+        style: discord.ButtonStyle = SECONDARY,
+        disabled: bool = False,
+    ) -> None:
         """A setting: its name and current value on the left, the button that changes it on the right."""
-        self.box.add_item(discord.ui.Section(f"**{title}**\n{value}",
-                                             accessory=make_button(label, callback, style=style, disabled=disabled)))
+        self.box.add_item(
+            discord.ui.Section(
+                f"**{title}**\n{value}", accessory=make_button(label, callback, style=style, disabled=disabled)
+            )
+        )
 
     def select(self, menu: discord.ui.Select) -> None:
         self.box.add_item(discord.ui.ActionRow(menu))
@@ -109,6 +129,8 @@ class PanelView(discord.ui.LayoutView):
         if interaction.user.id != self.opener.user.id:
             await reject(interaction, "這個面板不是你開的，請自己輸入 /設定。")
             return False
+        # An interaction token only lives 15 minutes, so remember the newest one for on_timeout().
+        self.editor = lambda: interaction.followup.edit_message(interaction.message.id, view=self)
         try:
             if await is_authorized(interaction):
                 return True
@@ -122,17 +144,19 @@ class PanelView(discord.ui.LayoutView):
         await handle_error(interaction, error)
 
     async def on_timeout(self) -> None:
-        try:                                    # grey out the buttons that no longer work
+        try:  # grey out the buttons that no longer work
             for child in self.walk_children():
                 if hasattr(child, "disabled"):
                     child.disabled = True
-            await self.opener.edit_original_response(view=self)
+            if self.editor is not None:
+                await self.editor()
+            else:
+                await self.opener.edit_original_response(view=self)
         except discord.HTTPException:
             pass
 
     async def go(self, interaction: discord.Interaction, page: "PanelView") -> None:
         """Replace this page with another one in the same message."""
-        self.stop()
         await show(interaction, page)
 
 
@@ -140,11 +164,21 @@ async def show(interaction: discord.Interaction, page: PanelView) -> None:
     """Put a page into the panel message. Defers first so a slow database never makes it time out."""
     if not interaction.response.is_done():
         await interaction.response.defer()
-    await interaction.edit_original_response(view=page)
+    extras = page.opener.extras  # shared by every page of this one panel
+    async with extras.setdefault("lock", asyncio.Lock()):
+        await interaction.edit_original_response(view=page)
+        if page.editor is None:
+            page.editor = lambda: interaction.edit_original_response(view=page)
+        # Stop the old page only now: stopping it before the edit left buttons on screen that nothing answered.
+        previous = extras.get("page")
+        extras["page"] = page
+        if previous is not None and previous is not page:
+            previous.stop()
 
 
 async def go_home(view: PanelView, interaction: discord.Interaction) -> None:
-    from panels.home import HomeView             # imported here because home imports the other pages
+    from panels.home import HomeView  # imported here because home imports the other pages
+
     await view.go(interaction, await HomeView.create(view.bot, view.opener))
 
 

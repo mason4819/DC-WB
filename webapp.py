@@ -1,10 +1,11 @@
 """Small web server that every host runs.
 
-  GET  /, /health  answers "OK" (Abasthan's port check, UptimeRobot, the other host's heartbeat)
-  GET  /status     shows this host's name, whether it is the active bot or on standby, and how the other
-                   host looked at the last check (the website reads this; see STATUS_ALLOW_ORIGIN)
-  POST /render     draws a welcome image for the other host (signed with IMAGE_WORKER_SECRET)
+GET  /, /health  answers "OK" (Abasthan's port check, UptimeRobot, the other host's heartbeat)
+GET  /status     shows this host's name, whether it is the active bot or on standby, and how the other
+                 host looked at the last check (the website reads this; see STATUS_ALLOW_ORIGIN)
+POST /render     draws a welcome image for the other host (signed with IMAGE_WORKER_SECRET)
 """
+
 import asyncio
 import base64
 import binascii
@@ -24,8 +25,8 @@ from utils.remote import sign
 
 log = logging.getLogger(__name__)
 
-MAX_REQUEST_BYTES = 3 * 1024 * 1024   # avatar + background + text
-MAX_AGE_SECONDS = 60                  # reject old (replayed) requests
+MAX_REQUEST_BYTES = 3 * 1024 * 1024  # avatar + background + text
+MAX_AGE_SECONDS = 60  # reject old (replayed) requests
 
 
 def _text(data: dict, key: str) -> str:
@@ -72,10 +73,13 @@ async def _render(request: web.Request) -> web.Response:
         member_count = int(data["member_count"])
         if not 0 <= member_count <= 10**9:
             raise ValueError("member_count")
-        theme = data.get("theme") if data.get("theme") in THEMES else DEFAULT_THEME   # older hosts send none
+        theme = data.get("theme") if data.get("theme") in THEMES else DEFAULT_THEME  # older hosts send none
         title = data.get("title") if isinstance(data.get("title"), str) and len(data["title"]) <= 64 else "WELCOME"
-        subtitle = (data.get("subtitle") if isinstance(data.get("subtitle"), str) and len(data["subtitle"]) <= 128
-                    else "歡迎加入 {server}")
+        subtitle = (
+            data.get("subtitle")
+            if isinstance(data.get("subtitle"), str) and len(data["subtitle"]) <= 128
+            else "歡迎加入 {server}"
+        )
         if background is None and data.get("banner") is True:
             background = config.DEFAULT_BACKGROUND
     except (ValueError, KeyError, TypeError, binascii.Error):
@@ -84,8 +88,18 @@ async def _render(request: web.Request) -> web.Response:
     try:
         async with RENDER_LOCK:
             with busywork.busy():
-                image = await asyncio.to_thread(build_welcome_image, avatar, display_name, server_name,
-                                                member_count, background, alt_name, theme, title, subtitle)
+                image = await asyncio.to_thread(
+                    build_welcome_image,
+                    avatar,
+                    display_name,
+                    server_name,
+                    member_count,
+                    background,
+                    alt_name,
+                    theme,
+                    title,
+                    subtitle,
+                )
         return web.Response(body=image.getvalue(), content_type="image/png")
     except Exception:
         log.exception("Rendering a request from the other host failed")
@@ -95,14 +109,17 @@ async def _render(request: web.Request) -> web.Response:
 def create_app(role: Callable[[], str]) -> web.Application:
     async def status(request: web.Request) -> web.Response:
         headers = {"Cache-Control": "no-store"}
-        if config.STATUS_ALLOW_ORIGIN:                  # lets the website show this host (and its peer) in a browser
+        if config.STATUS_ALLOW_ORIGIN:  # lets the website show this host (and its peer) in a browser
             headers["Access-Control-Allow-Origin"] = config.STATUS_ALLOW_ORIGIN
-        return web.json_response({"node": config.NODE_NAME, "version": config.VERSION, "role": role(),
-                                  "peer": dict(ha.peer)}, headers=headers)
+        return web.json_response(
+            {"node": config.NODE_NAME, "version": config.VERSION, "role": role(), "peer": dict(ha.peer)},
+            headers=headers,
+        )
 
     app = web.Application(client_max_size=MAX_REQUEST_BYTES)
-    app.add_routes([web.get("/", _ok), web.get("/health", _ok), web.get("/status", status),
-                    web.post("/render", _render)])
+    app.add_routes(
+        [web.get("/", _ok), web.get("/health", _ok), web.get("/status", status), web.post("/render", _render)]
+    )
     return app
 
 

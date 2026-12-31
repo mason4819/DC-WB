@@ -1,4 +1,5 @@
 """Auto role page of the /設定 panel."""
+
 import discord
 
 import database
@@ -13,8 +14,11 @@ async def role_problems(bot, guild: discord.Guild, role_ids: list[int]) -> list[
     lines = []
     for role_id in role_ids:
         role = guild.get_role(role_id)
-        problem = f"身分組 `{role_id}` 已經不存在，重新選擇一次就會清掉。" if role is None else (
-            role_problem(me, role) if me else None)
+        problem = (
+            f"身分組 `{role_id}` 已經不存在，重新選擇一次就會清掉。"
+            if role is None
+            else (role_problem(me, role) if me else None)
+        )
         if problem:
             lines.append(problem)
     return lines
@@ -30,16 +34,21 @@ class AutoRoleView(PanelView):
         view.limit = limit = await premium.autorole_limit(opener.guild_id)
         view.heading("自動身分組", "新成員加入時自動取得的身分組")
         view.divider()
-        view.item("狀態", on_off(s["enabled"]), "停用" if s["enabled"] else "啟用", view._toggle,
-                  style=DANGER if s["enabled"] else SUCCESS)
+        view.item(
+            "狀態",
+            on_off(s["enabled"]),
+            "停用" if s["enabled"] else "啟用",
+            view._toggle,
+            style=DANGER if s["enabled"] else SUCCESS,
+        )
         listing = "\n".join(f"- {guild.get_role(i).mention}" if guild.get_role(i) else f"- 已不存在 `{i}`" for i in ids)
-        view.item(f"身分組（{len(ids)}/{limit}）", listing or "尚未選擇", "清空名單", view._clear,
-                  disabled=not ids)
+        view.item(f"身分組（{len(ids)}/{limit}）", listing or "尚未選擇", "清空名單", view._clear, disabled=not ids)
         view.divider()
 
         existing = [guild.get_role(i) for i in ids if guild.get_role(i) is not None]
-        view.menu = discord.ui.RoleSelect(placeholder="選擇新成員自動取得的身分組", min_values=0,
-                                          max_values=limit, default_values=existing)
+        view.menu = discord.ui.RoleSelect(
+            placeholder="選擇新成員自動取得的身分組", min_values=0, max_values=limit, default_values=existing
+        )
         view.menu.callback = view._pick
         view.select(view.menu)
         view.divider()
@@ -60,8 +69,9 @@ class AutoRoleView(PanelView):
         await database.update_settings("autorole", interaction.guild_id, enabled=int(bool(usable)))
         await self.go(interaction, await AutoRoleView.create(self.bot, self.opener))
         if skipped:
-            await interaction.followup.send("略過（@everyone 或由整合服務管理的身分組，機器人無法發放）：" + "、".join(skipped),
-                                            ephemeral=True)
+            await interaction.followup.send(
+                "略過（@everyone 或由整合服務管理的身分組，機器人無法發放）：" + "、".join(skipped), ephemeral=True
+            )
 
     async def _toggle(self, interaction: discord.Interaction) -> None:
         if not self.settings["enabled"] and not self.role_ids:

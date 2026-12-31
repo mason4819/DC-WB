@@ -1,4 +1,5 @@
 """Home page of the /設定 panel: an overview of every setting, with a button next to each area."""
+
 import discord
 
 import config
@@ -30,32 +31,53 @@ class HomeView(PanelView):
         view.heading("設定", short(guild.name, 60))
         view.divider()
         channel = f"<#{welcome['channel_id']}>" if welcome["channel_id"] else "尚未設定頻道"
-        view.item("歡迎系統", (
-            f"{on_off(welcome['enabled'])}・{DELIVERY_LABELS[welcome['delivery']]}・{channel}\n"
-            f"{style_label(welcome['use_embed'])}・圖片{'開' if welcome['image_enabled'] else '關'}"
-            f"・{imaging.get_theme(welcome['theme'])['label']}・{background_label(welcome)}"),
-            "設定", view._open(WelcomeView), style=PRIMARY)
+        view.item(
+            "歡迎系統",
+            (
+                f"{on_off(welcome['enabled'])}・{DELIVERY_LABELS[welcome['delivery']]}・{channel}\n"
+                f"{style_label(welcome['use_embed'])}・圖片{'開' if welcome['image_enabled'] else '關'}"
+                f"・{imaging.get_theme(welcome['theme'])['label']}・{background_label(welcome)}"
+            ),
+            "設定",
+            view._open(WelcomeView),
+            style=PRIMARY,
+        )
         if welcome["enabled"] and welcome["delivery"] in ("channel", "both"):
             if not welcome["channel_id"]:
                 problems.append("歡迎系統還沒有選擇頻道。")
             else:
-                problems += await channel_warnings(bot, guild.get_channel(welcome["channel_id"]),
-                                                   embeds=bool(welcome["use_embed"]), files=bool(welcome["image_enabled"]))
+                problems += await channel_warnings(
+                    bot,
+                    guild.get_channel(welcome["channel_id"]),
+                    embeds=bool(welcome["use_embed"]),
+                    files=bool(welcome["image_enabled"]),
+                )
 
         leave_channel = f"<#{leave['channel_id']}>" if leave["channel_id"] else "尚未設定頻道"
-        view.item("離開系統", f"{on_off(leave['enabled'])}・{leave_channel}・{style_label(leave['use_embed'])}",
-                  "設定", view._open(LeaveView), style=PRIMARY)
+        view.item(
+            "離開系統",
+            f"{on_off(leave['enabled'])}・{leave_channel}・{style_label(leave['use_embed'])}",
+            "設定",
+            view._open(LeaveView),
+            style=PRIMARY,
+        )
         if leave["enabled"]:
             if not leave["channel_id"]:
                 problems.append("離開系統還沒有選擇頻道。")
             else:
-                problems += await channel_warnings(bot, guild.get_channel(leave["channel_id"]),
-                                                   embeds=bool(leave["use_embed"]), files=False)
+                problems += await channel_warnings(
+                    bot, guild.get_channel(leave["channel_id"]), embeds=bool(leave["use_embed"]), files=False
+                )
 
         mentions = [guild.get_role(i).mention if guild.get_role(i) else "已不存在" for i in role_ids]
         limit = await premium.autorole_limit(guild.id)
-        view.item("自動身分組", f"{on_off(autorole['enabled'])}・{len(role_ids)}/{limit}"
-                  f"・{'、'.join(mentions) or '尚未選擇'}", "設定", view._open(AutoRoleView), style=PRIMARY)
+        view.item(
+            "自動身分組",
+            f"{on_off(autorole['enabled'])}・{len(role_ids)}/{limit}・{'、'.join(mentions) or '尚未選擇'}",
+            "設定",
+            view._open(AutoRoleView),
+            style=PRIMARY,
+        )
         if autorole["enabled"] and not role_ids:
             problems.append("自動身分組已啟用但清單是空的。")
         problems += await role_problems(bot, guild, role_ids) if role_ids else []
@@ -66,8 +88,13 @@ class HomeView(PanelView):
             rule = "未設定名單：有「管理伺服器」或「管理員」權限即可使用"
         view.item("權限名單", rule, "設定", view._open(AccessView))
         active = await database.is_premium(guild.id)
-        view.item("進階功能", "已啟用，可以自訂更多項目" if active else "尚未啟用，用序號啟用",
-                  "設定" if active else "啟用", view._open(PremiumView), style=PRIMARY if not active else SECONDARY)
+        view.item(
+            "進階功能",
+            "已啟用，可以自訂更多項目" if active else "尚未啟用，用序號啟用",
+            "設定" if active else "啟用",
+            view._open(PremiumView),
+            style=PRIMARY if not active else SECONDARY,
+        )
         view.item("後臺", "機器人擁有者專用", "進入", view._backend)
         view.divider()
         view.notes(problems, "發現的問題")
@@ -81,12 +108,14 @@ class HomeView(PanelView):
         async def callback(interaction: discord.Interaction) -> None:
             await interaction.response.defer()
             await self.go(interaction, await page_class.create(self.bot, self.opener))
+
         return callback
 
     async def _backend(self, interaction: discord.Interaction) -> None:
-        if not await require_bot_owner(interaction):          # anyone not in OWNER_IDS gets an error here
+        if not await require_bot_owner(interaction):  # anyone not in OWNER_IDS gets an error here
             return
-        from panels.backend import BackendHomeView            # imported here: it is big and only the owner needs it
+        from panels.backend import BackendHomeView  # imported here: it is big and only the owner needs it
+
         await interaction.response.defer()
         await self.go(interaction, await BackendHomeView.create(self.bot, self.opener))
 

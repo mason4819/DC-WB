@@ -5,6 +5,7 @@ Run with:  python bot.py
 With Turso configured, run it on two hosts: only one connects to Discord at a time
 (see ha.py). Without Turso it simply runs as a single bot.
 """
+
 import asyncio
 import gc
 import logging
@@ -31,9 +32,9 @@ log = logging.getLogger("welcomebot")
 # /設定 (the settings panel, which also holds the back office), /邀請 and /啟用 (licence key). Cogs without commands
 # can go anywhere.
 EXTENSIONS = (
-    "cogs.settings",     # /設定
-    "cogs.invite",       # /邀請
-    "cogs.premium",      # /啟用
+    "cogs.settings",  # /設定
+    "cogs.invite",  # /邀請
+    "cogs.premium",  # /啟用
     "cogs.welcome",
     "cogs.leave",
     "cogs.autorole",
@@ -50,8 +51,10 @@ class BotTree(app_commands.CommandTree):
         if isinstance(error, NotOwnerOrAdmin):
             text = "這個指令只有伺服器擁有者或管理員（Administrator）可以使用。"
         elif isinstance(error, NotAuthorized):
-            text = ("你沒有權限使用設定面板。\n只有伺服器擁有者、管理員，以及被加入權限名單的成員或身分組可以使用"
-                    "（如果伺服器沒有設定名單，則需要「管理伺服器」權限）。")
+            text = (
+                "你沒有權限使用設定面板。\n只有伺服器擁有者、管理員，以及被加入權限名單的成員或身分組可以使用"
+                "（如果伺服器沒有設定名單，則需要「管理伺服器」權限）。"
+            )
         elif isinstance(error, AccessCheckFailed):
             log.error("Could not read the access list", exc_info=error.__cause__)
             text = "目前無法確認你的權限，請稍後再試。"
@@ -86,15 +89,15 @@ class WelcomeBot(commands.Bot):
         intents.guilds = True
         intents.members = True
         super().__init__(
-            command_prefix=commands.when_mentioned,   # no prefix commands, slash only
+            command_prefix=commands.when_mentioned,  # no prefix commands, slash only
             intents=intents,
             tree_cls=BotTree,
             help_command=None,
-            max_messages=None,                         # no message cache
-            chunk_guilds_at_startup=False,             # do not download member lists
+            max_messages=None,  # no message cache
+            chunk_guilds_at_startup=False,  # do not download member lists
             member_cache_flags=discord.MemberCacheFlags.none(),
             allowed_mentions=discord.AllowedMentions.none(),
-            owner_ids=set(config.OWNER_IDS) or None,   # empty = use the application's owner
+            owner_ids=set(config.OWNER_IDS) or None,  # empty = use the application's owner
         )
 
     async def on_message(self, message: discord.Message) -> None:
@@ -170,9 +173,14 @@ async def amain() -> Optional[str]:
         if config.HA_ENABLED:
             holder = f"{config.NODE_NAME}-{uuid.uuid4().hex[:6]}"
             log.info("Failover mode on as %s", holder)
-            supervisor = ha.Supervisor(holder, WelcomeBot, database.try_acquire_lease,
-                                       database.release_lease, fatal=FATAL_ERRORS,
-                                       on_activate=database.clear_cache)
+            supervisor = ha.Supervisor(
+                holder,
+                WelcomeBot,
+                database.try_acquire_lease,
+                database.release_lease,
+                fatal=FATAL_ERRORS,
+                on_activate=database.clear_cache,
+            )
             ha.active_supervisor = supervisor
             await supervisor.run(stop)
             if supervisor.fatal_error is not None:

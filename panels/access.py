@@ -1,4 +1,5 @@
 """Access list page of the /設定 panel: who may open the panel."""
+
 import discord
 
 import database
@@ -18,33 +19,50 @@ class AccessView(PanelView):
         access = await database.get_access(opener.guild_id)
         view.can_edit = is_owner_or_admin(opener)
         if access["user"] or access["role"]:
-            rule = ("只有伺服器擁有者、管理員，以及下面名單內的成員或身分組可以使用 /設定。"
-                    "單純擁有「管理伺服器」權限不再自動通過。")
+            rule = (
+                "只有伺服器擁有者、管理員，以及下面名單內的成員或身分組可以使用 /設定。"
+                "單純擁有「管理伺服器」權限不再自動通過。"
+            )
         else:
             rule = "目前沒有設定名單：擁有「管理伺服器」或「管理員」權限的成員都可以使用 /設定。"
         view.heading("權限名單", rule)
         view.divider()
-        view.item("成員", _mentions("@", access["user"]), "清空名單", view._clear,
-                  disabled=not view.can_edit or not (access["user"] or access["role"]))
+        view.item(
+            "成員",
+            _mentions("@", access["user"]),
+            "清空名單",
+            view._clear,
+            disabled=not view.can_edit or not (access["user"] or access["role"]),
+        )
         view.text(f"**身分組**\n{_mentions('@&', access['role'])}")
         view.divider()
 
         users = [discord.SelectDefaultValue(id=i, type=discord.SelectDefaultValueType.user) for i in access["user"]]
         roles = [guild.get_role(i) for i in access["role"] if guild.get_role(i) is not None]
-        view.user_menu = discord.ui.UserSelect(placeholder="選擇可以使用 /設定 的成員", min_values=0,
-                                               max_values=database.MAX_ACCESS_ENTRIES, default_values=users,
-                                               disabled=not view.can_edit)
+        view.user_menu = discord.ui.UserSelect(
+            placeholder="選擇可以使用 /設定 的成員",
+            min_values=0,
+            max_values=database.MAX_ACCESS_ENTRIES,
+            default_values=users,
+            disabled=not view.can_edit,
+        )
         view.user_menu.callback = view._pick_users
         view.select(view.user_menu)
-        view.role_menu = discord.ui.RoleSelect(placeholder="選擇可以使用 /設定 的身分組", min_values=0,
-                                               max_values=database.MAX_ACCESS_ENTRIES, default_values=roles,
-                                               disabled=not view.can_edit)
+        view.role_menu = discord.ui.RoleSelect(
+            placeholder="選擇可以使用 /設定 的身分組",
+            min_values=0,
+            max_values=database.MAX_ACCESS_ENTRIES,
+            default_values=roles,
+            disabled=not view.can_edit,
+        )
         view.role_menu.callback = view._pick_roles
         view.select(view.role_menu)
         view.divider()
         view.buttons(make_button("返回", view._back))
-        view.text("伺服器擁有者與管理員永遠可以使用，不會被鎖在外面。\n" +
-                  ("選單清空就是移除名單。" if view.can_edit else "只有伺服器擁有者與管理員可以修改名單，你目前只能查看。"))
+        view.text(
+            "伺服器擁有者與管理員永遠可以使用，不會被鎖在外面。\n"
+            + ("選單清空就是移除名單。" if view.can_edit else "只有伺服器擁有者與管理員可以修改名單，你目前只能查看。")
+        )
         view.footer()
         return view
 

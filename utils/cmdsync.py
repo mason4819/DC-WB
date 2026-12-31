@@ -4,6 +4,7 @@ Syncing is a set of API calls that Discord rate limits, and with two hosts takin
 restarts often. A fingerprint of the command definitions is kept in the database, so a start
 with unchanged commands makes no sync call at all. The back office button 同步指令 always syncs.
 """
+
 import hashlib
 import json
 import logging
@@ -25,7 +26,9 @@ def fingerprint(bot: commands.Bot) -> str:
     payload = [command.to_dict(tree) for command in tree.get_commands()]
     if config.ADMIN_GUILD_ID:
         payload.append("admin-guild")
-        payload += [command.to_dict(tree) for command in tree.get_commands(guild=discord.Object(id=config.ADMIN_GUILD_ID))]
+        payload += [
+            command.to_dict(tree) for command in tree.get_commands(guild=discord.Object(id=config.ADMIN_GUILD_ID))
+        ]
     text = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

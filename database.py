@@ -12,6 +12,7 @@ Design notes for a 512 MB / 0.1 CPU host:
   joins and leaves never touch the database after the first read.
 - Local SQLite connections are short-lived and closed immediately.
 """
+
 import asyncio
 import base64
 import json
@@ -48,7 +49,8 @@ SCHEMA_STATEMENTS = [
         image_enabled   INTEGER NOT NULL DEFAULT 0,
         background_path TEXT,
         theme           TEXT    NOT NULL DEFAULT 'black',
-        delivery        TEXT    NOT NULL DEFAULT 'channel'
+        delivery        TEXT    NOT NULL DEFAULT 'channel',
+        dm_message      TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS leave_settings (
         guild_id   INTEGER PRIMARY KEY REFERENCES guild_settings(guild_id) ON DELETE CASCADE,
@@ -120,8 +122,20 @@ SCHEMA_STATEMENTS = [
 
 # Maps the short kind name used by the cogs to its table and editable columns.
 _TABLES = {
-    "welcome": ("welcome_settings", {"enabled", "channel_id", "message", "use_embed",
-                                     "image_enabled", "background_path", "theme", "delivery"}),
+    "welcome": (
+        "welcome_settings",
+        {
+            "enabled",
+            "channel_id",
+            "message",
+            "use_embed",
+            "image_enabled",
+            "background_path",
+            "theme",
+            "delivery",
+            "dm_message",
+        },
+    ),
     "leave": ("leave_settings", {"enabled", "channel_id", "message", "use_embed"}),
     "autorole": ("autorole_settings", {"enabled", "role_id"}),
 }
@@ -187,12 +201,13 @@ def _decode(cell: dict) -> Any:
         return float(cell["value"])
     if kind == "blob":
         encoded = cell["base64"]
-        return base64.b64decode(encoded + "=" * (-len(encoded) % 4))   # padding may be missing
+        return base64.b64decode(encoded + "=" * (-len(encoded) % 4))  # padding may be missing
     return cell.get("value")
 
 
 class _TursoBackend:
     """Minimal Turso client using the HTTP pipeline API (one request per operation)."""
+
     name = "Turso"
 
     def __init__(self, url: str, token: str) -> None:
@@ -224,20 +239,20 @@ class _TursoBackend:
         raise DatabaseError(f"Could not reach Turso: {last_error}") from last_error
 
     async def run(self, statements: list[Statement]) -> list[list[dict]]:
-        requests = [{"type": "execute", "stmt": {"sql": sql, "args": [_encode(a) for a in args]}}
-                    for sql, args in statements]
+        requests = [
+            {"type": "execute", "stmt": {"sql": sql, "args": [_encode(a) for a in args]}} for sql, args in statements
+        ]
         requests.append({"type": "close"})
         data = await self._post({"requests": requests})
 
         results: list[list[dict]] = []
-        for item in data.get("results", [])[:len(statements)]:
+        for item in data.get("results", [])[: len(statements)]:
             if item.get("type") != "ok":
                 message = (item.get("error") or {}).get("message", "unknown error")
                 raise DatabaseError(f"Turso rejected a statement: {message}")
             result = item["response"]["result"]
             names = [column["name"] for column in result.get("cols", [])]
-            results.append([dict(zip(names, (_decode(cell) for cell in row)))
-                            for row in result.get("rows", [])])
+            results.append([dict(zip(names, (_decode(cell) for cell in row))) for row in result.get("rows", [])])
         if len(results) != len(statements):
             raise DatabaseError("Turso returned an incomplete response")
         return results
@@ -263,12 +278,14 @@ async def init_db() -> None:
         _backend = _LocalBackend()
     config.CUSTOM_BACKGROUND_DIR.mkdir(parents=True, exist_ok=True)
     await _backend.run([(sql, ()) for sql in SCHEMA_STATEMENTS])
-    await _backend.run([
-        ("DROP TABLE IF EXISTS bot_metrics", ()),
-        ("DELETE FROM app_assets WHERE name = ?", ("status_message",)),
-        ("DROP TABLE IF EXISTS ai_usage", ()),
-        ("DROP TABLE IF EXISTS ai_settings", ()),
-    ])
+    await _backend.run(
+        [
+            ("DROP TABLE IF EXISTS bot_metrics", ()),
+            ("DELETE FROM app_assets WHERE name = ?", ("status_message",)),
+            ("DROP TABLE IF EXISTS ai_usage", ()),
+            ("DROP TABLE IF EXISTS ai_settings", ()),
+        ]
+    )
     await _migrate()
     log.info("Database ready (%s)", _backend.name)
 
@@ -291,6 +308,7 @@ def clear_cache() -> None:
 _LATER_COLUMNS = [
     ("theme", "TEXT NOT NULL DEFAULT 'black'"),
     ("delivery", "TEXT NOT NULL DEFAULT 'channel'"),
+    ("dm_message", "TEXT"),  # NULL = private messages use the same text as the channel
 ]
 
 
@@ -307,15 +325,20 @@ async def _migrate() -> None:
             await _backend.run([(f"ALTER TABLE welcome_settings ADD COLUMN {name} {definition}", ())])
             log.info("Database updated: added welcome_settings.%s", name)
         except DatabaseError as exc:
-            if "duplicate" not in str(exc).lower():     # already there is fine
+            if "duplicate" not in str(exc).lower():  # already there is fine
                 raise
     # The auto role used to be one column; it is now a list. Move any old value over.
     try:
-        await _backend.run([
-            ("INSERT OR IGNORE INTO autorole_roles (guild_id, role_id) "
-             "SELECT guild_id, role_id FROM autorole_settings WHERE role_id IS NOT NULL", ()),
-            ("UPDATE autorole_settings SET role_id = NULL WHERE role_id IS NOT NULL", ()),
-        ])
+        await _backend.run(
+            [
+                (
+                    "INSERT OR IGNORE INTO autorole_roles (guild_id, role_id) "
+                    "SELECT guild_id, role_id FROM autorole_settings WHERE role_id IS NOT NULL",
+                    (),
+                ),
+                ("UPDATE autorole_settings SET role_id = NULL WHERE role_id IS NOT NULL", ()),
+            ]
+        )
     except DatabaseError:
         log.warning("Could not move the old auto role into the new list", exc_info=True)
 
@@ -328,11 +351,19 @@ async def close() -> None:
 def _default_statements(kind: str, guild_id: int) -> list[Statement]:
     statements: list[Statement] = [("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,))]
     if kind == "welcome":
-        statements.append(("INSERT OR IGNORE INTO welcome_settings (guild_id, message) VALUES (?, ?)",
-                           (guild_id, config.DEFAULT_WELCOME_MESSAGE)))
+        statements.append(
+            (
+                "INSERT OR IGNORE INTO welcome_settings (guild_id, message) VALUES (?, ?)",
+                (guild_id, config.DEFAULT_WELCOME_MESSAGE),
+            )
+        )
     elif kind == "leave":
-        statements.append(("INSERT OR IGNORE INTO leave_settings (guild_id, message) VALUES (?, ?)",
-                           (guild_id, config.DEFAULT_LEAVE_MESSAGE)))
+        statements.append(
+            (
+                "INSERT OR IGNORE INTO leave_settings (guild_id, message) VALUES (?, ?)",
+                (guild_id, config.DEFAULT_LEAVE_MESSAGE),
+            )
+        )
     else:
         statements.append(("INSERT OR IGNORE INTO autorole_settings (guild_id) VALUES (?)", (guild_id,)))
     return statements
@@ -397,8 +428,7 @@ async def try_acquire_lease(holder: str, ttl: int) -> bool:
 
 async def release_lease(holder: str) -> None:
     """Give the lease up immediately so the other host can take over without waiting."""
-    await _backend.run([("UPDATE node_lease SET expires_at = 0 WHERE name = ? AND holder = ?",
-                         (LEASE_NAME, holder))])
+    await _backend.run([("UPDATE node_lease SET expires_at = 0 WHERE name = ? AND holder = ?", (LEASE_NAME, holder))])
 
 
 # ------------------------------------------------------- command access list
@@ -411,50 +441,28 @@ async def get_access(guild_id: int) -> dict[str, list[int]]:
     key = ("access", guild_id)
     cached = _cache.get(key)
     if cached is None:
-        rows = (await _backend.run([("SELECT kind, target_id FROM access_list WHERE guild_id = ?",
-                                     (guild_id,))]))[0]
-        cached = {"user": [r["target_id"] for r in rows if r["kind"] == "user"],
-                  "role": [r["target_id"] for r in rows if r["kind"] == "role"]}
+        rows = (await _backend.run([("SELECT kind, target_id FROM access_list WHERE guild_id = ?", (guild_id,))]))[0]
+        cached = {
+            "user": [r["target_id"] for r in rows if r["kind"] == "user"],
+            "role": [r["target_id"] for r in rows if r["kind"] == "role"],
+        }
         if len(_cache) >= _CACHE_LIMIT:
             _cache.clear()
         _cache[key] = cached
     return {kind: list(ids) for kind, ids in cached.items()}
 
 
-async def add_access(guild_id: int, kind: str, target_id: int) -> str:
-    """Add a member or role. Returns "added", "exists" or "full"."""
-    current = await get_access(guild_id)
-    if target_id in current[kind]:
-        return "exists"
-    if len(current[kind]) >= MAX_ACCESS_ENTRIES:
-        return "full"
-    await _backend.run([
-        ("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,)),
-        ("INSERT OR IGNORE INTO access_list (guild_id, kind, target_id) VALUES (?, ?, ?)",
-         (guild_id, kind, target_id)),
-    ])
-    _cache[("access", guild_id)] = {**current, kind: [*current[kind], target_id]}
-    return "added"
-
-
-async def remove_access(guild_id: int, kind: str, target_id: int) -> bool:
-    """Remove a member or role. Returns False if it was not on the list."""
-    current = await get_access(guild_id)
-    if target_id not in current[kind]:
-        return False
-    await _backend.run([("DELETE FROM access_list WHERE guild_id = ? AND kind = ? AND target_id = ?",
-                         (guild_id, kind, target_id))])
-    _cache[("access", guild_id)] = {**current, kind: [i for i in current[kind] if i != target_id]}
-    return True
-
-
 async def set_access(guild_id: int, kind: str, target_ids: list[int]) -> None:
     """Replace the whole list of members or roles of one kind (used by the settings panel)."""
     unique = list(dict.fromkeys(target_ids))[:MAX_ACCESS_ENTRIES]
-    statements = [("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,)),
-                  ("DELETE FROM access_list WHERE guild_id = ? AND kind = ?", (guild_id, kind))]
-    statements += [("INSERT INTO access_list (guild_id, kind, target_id) VALUES (?, ?, ?)", (guild_id, kind, tid))
-                   for tid in unique]
+    statements = [
+        ("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,)),
+        ("DELETE FROM access_list WHERE guild_id = ? AND kind = ?", (guild_id, kind)),
+    ]
+    statements += [
+        ("INSERT INTO access_list (guild_id, kind, target_id) VALUES (?, ?, ?)", (guild_id, kind, tid))
+        for tid in unique
+    ]
     await _backend.run(statements)
     current = await get_access(guild_id)
     _cache[("access", guild_id)] = {**current, kind: unique}
@@ -482,8 +490,17 @@ async def peek_settings(kind: str, guild_id: int) -> Optional[dict[str, Any]]:
 
 async def delete_guild_data(guild_id: int) -> None:
     """Remove everything stored for a server (settings, management list)."""
-    tables = ("access_list", "welcome_settings", "leave_settings", "autorole_settings", "autorole_roles", "custom_backgrounds",
-              "role_swap_state", "premium_settings", "guild_settings")
+    tables = (
+        "access_list",
+        "welcome_settings",
+        "leave_settings",
+        "autorole_settings",
+        "autorole_roles",
+        "custom_backgrounds",
+        "role_swap_state",
+        "premium_settings",
+        "guild_settings",
+    )
     await _backend.run([(f"DELETE FROM {table} WHERE guild_id = ?", (guild_id,)) for table in tables])
     for key in [key for key in _cache if key[1] == guild_id]:
         _cache.pop(key, None)
@@ -523,9 +540,11 @@ async def remove_blocked(guild_id: int) -> bool:
 
 async def get_lease() -> Optional[dict[str, Any]]:
     """Who owns the failover lease and for how many more seconds (database clock)."""
-    rows = (await _backend.run([(
-        f"SELECT holder, expires_at - {_DB_NOW} AS seconds_left FROM node_lease WHERE name = ?",
-        (LEASE_NAME,))]))[0]
+    rows = (
+        await _backend.run(
+            [(f"SELECT holder, expires_at - {_DB_NOW} AS seconds_left FROM node_lease WHERE name = ?", (LEASE_NAME,))]
+        )
+    )[0]
     return rows[0] if rows else None
 
 
@@ -534,8 +553,14 @@ async def get_lease() -> Optional[dict[str, Any]]:
 async def save_background(guild_id: int, data: bytes) -> int:
     """Store a server's (already resized) background. Returns a version number for cache file names."""
     version = time.time_ns() // 1_000_000
-    await _backend.run([("INSERT OR REPLACE INTO custom_backgrounds (guild_id, data, updated_at) VALUES (?, ?, ?)",
-                         (guild_id, data, version))])
+    await _backend.run(
+        [
+            (
+                "INSERT OR REPLACE INTO custom_backgrounds (guild_id, data, updated_at) VALUES (?, ?, ?)",
+                (guild_id, data, version),
+            )
+        ]
+    )
     return version
 
 
@@ -560,8 +585,14 @@ async def get_asset(name: str) -> Optional[bytes]:
 
 
 async def set_asset(name: str, data: bytes) -> None:
-    await _backend.run([("INSERT OR REPLACE INTO app_assets (name, data, updated_at) VALUES (?, ?, ?)",
-                         (name, data, time.time_ns() // 1_000_000))])
+    await _backend.run(
+        [
+            (
+                "INSERT OR REPLACE INTO app_assets (name, data, updated_at) VALUES (?, ?, ?)",
+                (name, data, time.time_ns() // 1_000_000),
+            )
+        ]
+    )
     _cache[(f"asset:{name}", 0)] = {"data": data}
 
 
@@ -572,7 +603,7 @@ async def delete_asset(name: str) -> None:
 
 # ------------------------------------------------------------ auto roles (a list)
 MAX_AUTOROLES = 10
-PREMIUM_MAX_AUTOROLES = 25      # a Discord menu holds at most 25 options
+PREMIUM_MAX_AUTOROLES = 25  # a Discord menu holds at most 25 options
 
 
 async def get_autoroles(guild_id: int) -> list[int]:
@@ -580,25 +611,14 @@ async def get_autoroles(guild_id: int) -> list[int]:
     key = ("autoroles", guild_id)
     cached = _cache.get(key)
     if cached is None:
-        rows = (await _backend.run([("SELECT role_id FROM autorole_roles WHERE guild_id = ? ORDER BY rowid", (guild_id,))]))[0]
+        rows = (
+            await _backend.run([("SELECT role_id FROM autorole_roles WHERE guild_id = ? ORDER BY rowid", (guild_id,))])
+        )[0]
         cached = {"ids": [row["role_id"] for row in rows]}
         if len(_cache) >= _CACHE_LIMIT:
             _cache.clear()
         _cache[key] = cached
     return list(cached["ids"])
-
-
-async def add_autorole(guild_id: int, role_id: int) -> str:
-    """Returns "added", "exists" or "full"."""
-    current = await get_autoroles(guild_id)
-    if role_id in current:
-        return "exists"
-    if len(current) >= MAX_AUTOROLES:
-        return "full"
-    await _backend.run([("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,)),
-                        ("INSERT OR IGNORE INTO autorole_roles (guild_id, role_id) VALUES (?, ?)", (guild_id, role_id))])
-    _cache[("autoroles", guild_id)] = {"ids": [*current, role_id]}
-    return "added"
 
 
 async def remove_autorole(guild_id: int, role_id: Optional[int] = None) -> int:
@@ -618,8 +638,10 @@ async def remove_autorole(guild_id: int, role_id: Optional[int] = None) -> int:
 async def set_autoroles(guild_id: int, role_ids: list[int], limit: int = MAX_AUTOROLES) -> None:
     """Replace the whole list (at most `limit` roles; servers with the advanced features get more)."""
     unique = list(dict.fromkeys(role_ids))[:limit]
-    statements = [("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,)),
-                  ("DELETE FROM autorole_roles WHERE guild_id = ?", (guild_id,))]
+    statements = [
+        ("INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)", (guild_id,)),
+        ("DELETE FROM autorole_roles WHERE guild_id = ?", (guild_id,)),
+    ]
     statements += [("INSERT INTO autorole_roles (guild_id, role_id) VALUES (?, ?)", (guild_id, rid)) for rid in unique]
     await _backend.run(statements)
     _cache[("autoroles", guild_id)] = {"ids": unique}
@@ -639,10 +661,14 @@ async def save_role_swap(guild_id: int, changes: dict[int, Optional[str]]) -> No
         if state is None:
             statements.append(("DELETE FROM role_swap_state WHERE guild_id = ? AND user_id = ?", (guild_id, user_id)))
         else:
-            statements.append(("INSERT OR REPLACE INTO role_swap_state (guild_id, user_id, state) VALUES (?, ?, ?)",
-                               (guild_id, user_id, state)))
-    for start in range(0, len(statements), 100):          # keep each request a sensible size
-        await _backend.run(statements[start:start + 100])
+            statements.append(
+                (
+                    "INSERT OR REPLACE INTO role_swap_state (guild_id, user_id, state) VALUES (?, ?, ?)",
+                    (guild_id, user_id, state),
+                )
+            )
+    for start in range(0, len(statements), 100):  # keep each request a sensible size
+        await _backend.run(statements[start : start + 100])
 
 
 # ------------------------------------------------- licence keys and advanced-feature servers
@@ -660,8 +686,16 @@ async def is_premium(guild_id: int) -> bool:
 
 
 async def get_premium(guild_id: int) -> Optional[dict]:
-    rows = (await _backend.run([("SELECT guild_id, activated_at, activated_by, key_tail FROM premium_guilds "
-                                 "WHERE guild_id = ?", (guild_id,))]))[0]
+    rows = (
+        await _backend.run(
+            [
+                (
+                    "SELECT guild_id, activated_at, activated_by, key_tail FROM premium_guilds WHERE guild_id = ?",
+                    (guild_id,),
+                )
+            ]
+        )
+    )[0]
     return rows[0] if rows else None
 
 
@@ -677,14 +711,26 @@ async def redeem_key(guild_id: int, user_id: int, key: str) -> str:
     if not deleted:
         return "invalid"
     try:
-        await _backend.run([("INSERT OR REPLACE INTO premium_guilds (guild_id, activated_at, activated_by, key_tail) "
-                             "VALUES (?, ?, ?, ?)", (guild_id, int(time.time()), user_id, key[-3:]))])
+        await _backend.run(
+            [
+                (
+                    "INSERT OR REPLACE INTO premium_guilds (guild_id, activated_at, activated_by, key_tail) "
+                    "VALUES (?, ?, ?, ?)",
+                    (guild_id, int(time.time()), user_id, key[-3:]),
+                )
+            ]
+        )
     except DatabaseError:
-        try:                                    # the key was consumed but the server was not saved: give the key back
-            await _backend.run([("INSERT OR IGNORE INTO license_keys (key, created_at) VALUES (?, ?)", (key, int(time.time())))])
+        try:  # the key was consumed but the server was not saved: give the key back
+            await _backend.run(
+                [("INSERT OR IGNORE INTO license_keys (key, created_at) VALUES (?, ?)", (key, int(time.time())))]
+            )
         except DatabaseError:
-            log.error("Key ending %s was used but the server %s could not be saved, and the key could not be restored",
-                      key[-3:], guild_id)
+            log.error(
+                "Key ending %s was used but the server %s could not be saved, and the key could not be restored",
+                key[-3:],
+                guild_id,
+            )
         raise
     _cache[("premium", guild_id)] = {"on": True}
     return "ok"
@@ -697,8 +743,12 @@ async def add_keys(keys: list[str]) -> int:
     before = await count_keys()
     now = int(time.time())
     for start in range(0, len(keys), 100):
-        await _backend.run([("INSERT OR IGNORE INTO license_keys (key, created_at) VALUES (?, ?)", (key, now))
-                            for key in keys[start:start + 100]])
+        await _backend.run(
+            [
+                ("INSERT OR IGNORE INTO license_keys (key, created_at) VALUES (?, ?)", (key, now))
+                for key in keys[start : start + 100]
+            ]
+        )
     return await count_keys() - before
 
 
@@ -707,8 +757,17 @@ async def count_keys() -> int:
 
 
 async def list_premium_guilds() -> list[dict]:
-    return (await _backend.run([("SELECT guild_id, activated_at, activated_by, key_tail FROM premium_guilds "
-                                 "ORDER BY activated_at DESC", ())]))[0]
+    return (
+        await _backend.run(
+            [
+                (
+                    "SELECT guild_id, activated_at, activated_by, key_tail FROM premium_guilds "
+                    "ORDER BY activated_at DESC",
+                    (),
+                )
+            ]
+        )
+    )[0]
 
 
 async def revoke_premium(guild_id: int) -> None:
@@ -724,13 +783,26 @@ async def get_premium_settings(guild_id: int) -> dict:
     key = ("premium_settings", guild_id)
     cached = _cache.get(key)
     if cached is None:
-        rows = (await _backend.run([("SELECT image_title, image_subtitle, embed_colour, extra_messages "
-                                     "FROM premium_settings WHERE guild_id = ?", (guild_id,))]))[0]
+        rows = (
+            await _backend.run(
+                [
+                    (
+                        "SELECT image_title, image_subtitle, embed_colour, extra_messages "
+                        "FROM premium_settings WHERE guild_id = ?",
+                        (guild_id,),
+                    )
+                ]
+            )
+        )[0]
         cached = dict(PREMIUM_DEFAULTS)
         if rows:
             row = rows[0]
-            cached.update(image_title=row["image_title"], image_subtitle=row["image_subtitle"],
-                          embed_colour=row["embed_colour"], extra_messages=_load_messages(row["extra_messages"]))
+            cached.update(
+                image_title=row["image_title"],
+                image_subtitle=row["image_subtitle"],
+                embed_colour=row["embed_colour"],
+                extra_messages=_load_messages(row["extra_messages"]),
+            )
         if len(_cache) >= _CACHE_LIMIT:
             _cache.clear()
         _cache[key] = cached
@@ -749,10 +821,19 @@ async def update_premium_settings(guild_id: int, **fields) -> None:
     """Change some of: image_title, image_subtitle, embed_colour, extra_messages (a list)."""
     current = await get_premium_settings(guild_id)
     current.update(fields)
-    await _backend.run([("INSERT OR REPLACE INTO premium_settings (guild_id, image_title, image_subtitle, embed_colour, "
-                         "extra_messages) VALUES (?, ?, ?, ?, ?)",
-                         (guild_id, current["image_title"], current["image_subtitle"], current["embed_colour"],
-                          json.dumps(current["extra_messages"], ensure_ascii=False)))])
+    await _backend.run(
+        [
+            (
+                "INSERT OR REPLACE INTO premium_settings (guild_id, image_title, image_subtitle, embed_colour, "
+                "extra_messages) VALUES (?, ?, ?, ?, ?)",
+                (
+                    guild_id,
+                    current["image_title"],
+                    current["image_subtitle"],
+                    current["embed_colour"],
+                    json.dumps(current["extra_messages"], ensure_ascii=False),
+                ),
+            )
+        ]
+    )
     _cache[("premium_settings", guild_id)] = current
-
-

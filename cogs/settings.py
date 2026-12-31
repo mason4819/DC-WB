@@ -3,10 +3,12 @@
 Everything the bot can be configured with lives in the panel (see panels/): welcome, leave,
 auto roles, who may use the panel, and the back office for the bot owner.
 """
+
 import discord
 from discord import app_commands
 from discord.ext import commands
 
+from panels.base import show
 from panels.home import HomeView
 from utils.access import require_authorized
 
@@ -21,7 +23,7 @@ class SettingsCog(commands.Cog, name="Settings"):
     async def settings(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True)
         view = await HomeView.create(self.bot, interaction)
-        await interaction.edit_original_response(view=view)
+        await show(interaction, view)
 
 
 async def setup(bot: commands.Bot) -> None:

@@ -4,6 +4,7 @@ The key is typed as a command option, which only the person who used the command
 answer is private). Everything else about the advanced features is in utils/premium.py and the
 "進階功能" page of the /設定 panel.
 """
+
 import logging
 
 import discord

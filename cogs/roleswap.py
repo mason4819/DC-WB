@@ -20,6 +20,7 @@ How it works without a member cache (this bot keeps none, to save RAM):
 - The bot's own role changes arrive as events too, but they match the remembered state and do
   nothing, so the two rules can never loop.
 """
+
 import asyncio
 import logging
 import time
@@ -33,8 +34,8 @@ import database
 
 log = logging.getLogger(__name__)
 
-WATCH = "watch"        # the member holds the watch role
-SWAPPED = "swapped"    # the bot gave this member the replacement role
+WATCH = "watch"  # the member holds the watch role
+SWAPPED = "swapped"  # the bot gave this member the replacement role
 
 # (previous state, new state, role to give or None)
 Change = tuple[Optional[str], str, Optional[int]]
@@ -49,7 +50,7 @@ class RoleSwapCog(commands.Cog, name="RoleSwap"):
         self.enabled = bool(self.guild_id and self.watch_id and self.give_id and self.watch_id != self.give_id)
         self.states: dict[int, str] = {}
         self._guild_key = str(self.guild_id)
-        self._ready_to_decide = False          # false until the saved states are loaded
+        self._ready_to_decide = False  # false until the saved states are loaded
         self._original_parser = None
         self._tasks: set[asyncio.Task] = set()
         self._reconcile_lock = asyncio.Lock()
@@ -86,7 +87,7 @@ class RoleSwapCog(commands.Cog, name="RoleSwap"):
                     self._spawn(self._apply(user_id, change))
         except Exception:
             log.exception("Role swap could not process a member update")
-        self._original_parser(data)          # discord.py still does its normal work
+        self._original_parser(data)  # discord.py still does its normal work
 
     @commands.Cog.listener()
     async def on_ready(self) -> None:
@@ -111,11 +112,11 @@ class RoleSwapCog(commands.Cog, name="RoleSwap"):
             if state == WATCH:
                 return None
             self.states[user_id] = WATCH
-            return state, WATCH, None                           # just remember it
-        if state == WATCH:                                      # rule 1: the watch role is gone
+            return state, WATCH, None  # just remember it
+        if state == WATCH:  # rule 1: the watch role is gone
             self.states[user_id] = SWAPPED
             return WATCH, SWAPPED, (None if self.give_id in roles else self.give_id)
-        if state == SWAPPED and self.give_id not in roles:      # rule 2: the replacement is gone
+        if state == SWAPPED and self.give_id not in roles:  # rule 2: the replacement is gone
             self.states[user_id] = WATCH
             return SWAPPED, WATCH, self.watch_id
         return None
@@ -123,24 +124,33 @@ class RoleSwapCog(commands.Cog, name="RoleSwap"):
     async def _apply(self, user_id: int, change: Change) -> None:
         previous, new_state, give = change
         if give is not None:
-            reason = ("Role swap: the watch role was removed" if new_state == SWAPPED
-                      else "Role swap: the replacement role was removed")
+            reason = (
+                "Role swap: the watch role was removed"
+                if new_state == SWAPPED
+                else "Role swap: the replacement role was removed"
+            )
             try:
                 await self.bot.http.add_role(self.guild_id, user_id, give, reason=reason)
-            except discord.NotFound:                            # the member left, or the role was deleted
+            except discord.NotFound:  # the member left, or the role was deleted
                 self.states.pop(user_id, None)
                 await self._persist({user_id: None})
                 return
             except discord.Forbidden:
-                self._warn(f"Discord refused to give role {give}. Give the bot 'Manage Roles' and move its role "
-                           f"above both roles. Skipping member {user_id}.")
-                self.states.pop(user_id, None)                  # do not retry on every later update
+                self._warn(
+                    f"Discord refused to give role {give}. Give the bot 'Manage Roles' and move its role "
+                    f"above both roles. Skipping member {user_id}."
+                )
+                self.states.pop(user_id, None)  # do not retry on every later update
                 await self._persist({user_id: None})
                 return
             except discord.HTTPException:
-                log.warning("Role swap: Discord error while giving role %s to %s; will retry on their next update",
-                            give, user_id, exc_info=True)
-                if previous is None:                            # put the memory back so the next event retries
+                log.warning(
+                    "Role swap: Discord error while giving role %s to %s; will retry on their next update",
+                    give,
+                    user_id,
+                    exc_info=True,
+                )
+                if previous is None:  # put the memory back so the next event retries
                     self.states.pop(user_id, None)
                 else:
                     self.states[user_id] = previous
@@ -158,8 +168,9 @@ class RoleSwapCog(commands.Cog, name="RoleSwap"):
             try:
                 self.states = await database.load_role_swap(self.guild_id)
             except database.DatabaseError:
-                log.warning("Role swap: could not read the saved states; it stays off until the next reconnect",
-                            exc_info=True)
+                log.warning(
+                    "Role swap: could not read the saved states; it stays off until the next reconnect", exc_info=True
+                )
                 return
             self._ready_to_decide = True
 
@@ -173,13 +184,13 @@ class RoleSwapCog(commands.Cog, name="RoleSwap"):
                     if change is None:
                         continue
                     if change[2] is None:
-                        batch[member.id] = change[1]            # nothing to send, only to remember
+                        batch[member.id] = change[1]  # nothing to send, only to remember
                     else:
                         self._spawn(self._apply(member.id, change))
                 complete = True
             except discord.HTTPException:
                 log.warning("Role swap: could not list the members of server %s", self.guild_id, exc_info=True)
-            if complete:                                        # forget people who are no longer here
+            if complete:  # forget people who are no longer here
                 for user_id in [uid for uid in self.states if uid not in seen]:
                     self.states.pop(user_id)
                     batch[user_id] = None

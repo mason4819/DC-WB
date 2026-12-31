@@ -1,4 +1,5 @@
 """Leave system: the on_raw_member_remove listener. Configured in the /設定 panel (panels/leave.py)."""
+
 import logging
 import discord
 from discord.ext import commands
@@ -9,6 +10,7 @@ from utils.formatter import render_message
 from utils.messaging import deliver
 
 log = logging.getLogger(__name__)
+
 
 class LeaveCog(commands.Cog, name="Leave"):
     def __init__(self, bot: commands.Bot) -> None:
@@ -35,12 +37,17 @@ class LeaveCog(commands.Cog, name="Leave"):
             log.exception("Unexpected error while handling a leave in guild %s", guild.id)
 
     # ----------------------------------------------------------------- helpers
-    async def send_leave(self, guild: discord.Guild, user: discord.abc.User,
-                          settings: dict) -> tuple[bool, list[str]]:
+    async def send_leave(self, guild: discord.Guild, user: discord.abc.User, settings: dict) -> tuple[bool, list[str]]:
         text = render_message(settings["message"], user, guild)
         return await deliver(
-            bot=self.bot, guild=guild, channel_id=settings["channel_id"], user=user, text=text,
-            use_embed=bool(settings["use_embed"]), colour=config.LEAVE_COLOR, ping_user=False,
+            bot=self.bot,
+            guild=guild,
+            channel_id=settings["channel_id"],
+            user=user,
+            text=text,
+            use_embed=bool(settings["use_embed"]),
+            colour=config.LEAVE_COLOR,
+            ping_user=False,
         )
 
 

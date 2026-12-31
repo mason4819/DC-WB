@@ -4,6 +4,7 @@ If IMAGE_WORKER_URL / IMAGE_WORKER_SECRET are not set, or the worker does not
 answer, render() returns None and the bot draws the image itself.
 Requests are signed with HMAC-SHA256 so only this bot can use the worker.
 """
+
 import asyncio
 import base64
 import hashlib
@@ -20,7 +21,7 @@ import config
 log = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 10
-COOLDOWN_SECONDS = 60          # after a failure, skip the worker for a minute
+COOLDOWN_SECONDS = 60  # after a failure, skip the worker for a minute
 
 _session: Optional[aiohttp.ClientSession] = None
 _down_until = 0.0
@@ -42,27 +43,38 @@ def _get_session() -> aiohttp.ClientSession:
     return _session
 
 
-async def render(avatar: Optional[bytes], display_name: str, server_name: str, member_count: int,
-                 background: Optional[bytes], alt_name: str, *, banner: bool = False,
-                 theme: str = "black", title: str = "WELCOME",
-                 subtitle: str = "歡迎加入 {server}") -> Optional[bytes]:
+async def render(
+    avatar: Optional[bytes],
+    display_name: str,
+    server_name: str,
+    member_count: int,
+    background: Optional[bytes],
+    alt_name: str,
+    *,
+    banner: bool = False,
+    theme: str = "black",
+    title: str = "WELCOME",
+    subtitle: str = "歡迎加入 {server}",
+) -> Optional[bytes]:
     """Ask the worker for a welcome image. Returns PNG bytes, or None to fall back to local rendering."""
     global _down_until
     if not is_enabled() or time.monotonic() < _down_until:
         return None
 
-    body = json.dumps({
-        "avatar": base64.b64encode(avatar).decode() if avatar else None,
-        "background": base64.b64encode(background).decode() if background else None,
-        "display_name": display_name,
-        "server_name": server_name,
-        "member_count": member_count,
-        "alt_name": alt_name,
-        "banner": banner,          # use the built-in banner (the worker has its own copy)
-        "theme": theme,
-        "title": title,
-        "subtitle": subtitle,
-    }).encode()
+    body = json.dumps(
+        {
+            "avatar": base64.b64encode(avatar).decode() if avatar else None,
+            "background": base64.b64encode(background).decode() if background else None,
+            "display_name": display_name,
+            "server_name": server_name,
+            "member_count": member_count,
+            "alt_name": alt_name,
+            "banner": banner,  # use the built-in banner (the worker has its own copy)
+            "theme": theme,
+            "title": title,
+            "subtitle": subtitle,
+        }
+    ).encode()
     timestamp = str(int(time.time()))
     headers = {
         "Content-Type": "application/json",
@@ -113,4 +125,4 @@ async def check_peer() -> Optional[dict]:
                 return data if isinstance(data, dict) else {}
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
         return None
-    return {} if await ping_peer() else None   # an older version without /status: /health still works
+    return {} if await ping_peer() else None  # an older version without /status: /health still works

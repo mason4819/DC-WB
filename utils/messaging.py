@@ -1,4 +1,5 @@
 """Shared Discord helpers: permission checks and safe message delivery."""
+
 import io
 import logging
 from typing import Awaitable, Callable, Optional
@@ -31,13 +32,16 @@ def role_problem(me: discord.Member, role: discord.Role) -> Optional[str]:
     if not me.guild_permissions.manage_roles:
         return "機器人缺少「管理身分組」權限。"
     if role >= me.top_role:
-        return (f"{role.mention} 的位置高於或等於機器人的最高身分組，"
-                "請到「伺服器設定 > 身分組」把機器人的身分組拖到它上面。")
+        return (
+            f"{role.mention} 的位置高於或等於機器人的最高身分組，"
+            "請到「伺服器設定 > 身分組」把機器人的身分組拖到它上面。"
+        )
     return None
 
 
-async def channel_warnings(bot: commands.Bot, channel: Optional[discord.abc.GuildChannel], *,
-                           embeds: bool, files: bool) -> list[str]:
+async def channel_warnings(
+    bot: commands.Bot, channel: Optional[discord.abc.GuildChannel], *, embeds: bool, files: bool
+) -> list[str]:
     """List permission problems that would stop messages from arriving in a channel."""
     if not isinstance(channel, discord.TextChannel):
         return ["設定的頻道已經不存在，請到 /設定 重新選擇頻道。"]
@@ -55,8 +59,9 @@ async def channel_warnings(bot: commands.Bot, channel: Optional[discord.abc.Guil
     return notes
 
 
-def build_message_kwargs(user: discord.abc.User, text: str, use_embed: bool, colour: int,
-                         file: Optional[discord.File]) -> dict:
+def build_message_kwargs(
+    user: discord.abc.User, text: str, use_embed: bool, colour: int, file: Optional[discord.File]
+) -> dict:
     """Build the keyword arguments for channel.send() / followup.send()."""
     kwargs: dict = {}
     if use_embed:
@@ -73,10 +78,18 @@ def build_message_kwargs(user: discord.abc.User, text: str, use_embed: bool, col
     return kwargs
 
 
-async def deliver(*, bot: commands.Bot, guild: discord.Guild, channel_id: Optional[int],
-                  user: discord.abc.User, text: str, use_embed: bool, colour: int,
-                  make_image: Optional[Callable[[], Awaitable[Optional[bytes]]]] = None,
-                  ping_user: bool = False) -> tuple[bool, list[str]]:
+async def deliver(
+    *,
+    bot: commands.Bot,
+    guild: discord.Guild,
+    channel_id: Optional[int],
+    user: discord.abc.User,
+    text: str,
+    use_embed: bool,
+    colour: int,
+    make_image: Optional[Callable[[], Awaitable[Optional[bytes]]]] = None,
+    ping_user: bool = False,
+) -> tuple[bool, list[str]]:
     """Post a welcome/leave message and never raise.
 
     Returns (sent, notes). Notes describe problems or fallbacks in plain English.
@@ -105,7 +118,7 @@ async def deliver(*, bot: commands.Bot, guild: discord.Guild, channel_id: Option
             if not perms.attach_files:
                 notes.append(f"機器人在 {channel.mention} 缺少「附加檔案」權限，已略過歡迎圖片。")
             else:
-                if perms.embed_links:       # show "generating..." while the image is being drawn
+                if perms.embed_links:  # show "generating..." while the image is being drawn
                     placeholder = await _send_loading(channel, user)
                 png = await make_image()
                 if png is None:
@@ -114,8 +127,11 @@ async def deliver(*, bot: commands.Bot, guild: discord.Guild, channel_id: Option
                     file = discord.File(io.BytesIO(png), filename="welcome.png")
 
         kwargs = build_message_kwargs(user, text, use_embed, colour, file)
-        kwargs["allowed_mentions"] = (discord.AllowedMentions(users=[user], roles=False, everyone=False)
-                                      if ping_user else discord.AllowedMentions.none())
+        kwargs["allowed_mentions"] = (
+            discord.AllowedMentions(users=[user], roles=False, everyone=False)
+            if ping_user
+            else discord.AllowedMentions.none()
+        )
         try:
             await channel.send(**kwargs)
         except discord.Forbidden:
@@ -127,7 +143,7 @@ async def deliver(*, bot: commands.Bot, guild: discord.Guild, channel_id: Option
             return False, [f"Discord 回傳錯誤（{exc.status}），請稍後再試。"]
         return True, notes
     finally:
-        if placeholder is not None:          # whatever happened above, never leave it behind
+        if placeholder is not None:  # whatever happened above, never leave it behind
             await _delete_quietly(placeholder)
 
 
@@ -140,7 +156,9 @@ async def _send_loading(channel: discord.TextChannel, user: discord.abc.User) ->
     try:
         file = await assets_store.loading_file()
         name = discord.utils.escape_markdown(discord.utils.escape_mentions(user.display_name))
-        embed = discord.Embed(description=f"**正在產生歡迎圖片…**\n為 {name} 準備中，請稍等一下", colour=LOADING_EMBED_COLOUR)
+        embed = discord.Embed(
+            description=f"**正在產生歡迎圖片…**\n為 {name} 準備中，請稍等一下", colour=LOADING_EMBED_COLOUR
+        )
         if file is not None:
             embed.set_thumbnail(url=f"attachment://{file.filename}")
             return await channel.send(embed=embed, file=file, allowed_mentions=discord.AllowedMentions.none())
@@ -157,8 +175,15 @@ async def _delete_quietly(message: discord.Message) -> None:
         log.info("Could not delete the generating message %s", message.id)
 
 
-async def deliver_dm(*, user: discord.abc.User, guild: discord.Guild, text: str, use_embed: bool, colour: int,
-                     make_image: Optional[Callable[[], Awaitable[Optional[bytes]]]] = None) -> tuple[bool, list[str]]:
+async def deliver_dm(
+    *,
+    user: discord.abc.User,
+    guild: discord.Guild,
+    text: str,
+    use_embed: bool,
+    colour: int,
+    make_image: Optional[Callable[[], Awaitable[Optional[bytes]]]] = None,
+) -> tuple[bool, list[str]]:
     """Send the welcome message to the member privately. Never raises.
 
     The message is the same as in the channel; a small "from <server>" line is added so the member

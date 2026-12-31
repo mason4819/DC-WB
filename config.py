@@ -2,6 +2,7 @@
 
 Nothing here is a per-server setting. Per-server settings live in SQLite.
 """
+
 import os
 import re
 import socket
@@ -14,8 +15,8 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 # Version: the whole number is bumped for important updates, the decimal for small ones (V2.1 -> V2.2 -> V3.0).
-# This is the only place to change it; see CHANGELOG.md.
-VERSION = "V4.0"
+# This is the only place to change it; see the version history in README.md.
+VERSION = "V5.0"
 
 STARTED_AT = time.time()  # roughly when this process started (for the uptime display)
 
@@ -24,6 +25,8 @@ TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 # Set SYNC_COMMANDS=false after the first successful start to skip re-syncing.
 SYNC_COMMANDS = os.getenv("SYNC_COMMANDS", "true").strip().lower() in {"1", "true", "yes", "on"}
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+
+
 # Abasthan and other hosts set PORT for web services. Abasthan can use AB_LIVE_PORT
 # to select a detected port; when neither is set, listen on the conventional 8080
 # port so hosted deployments do not become unreachable.
@@ -47,6 +50,7 @@ TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
 # (for example on Wispbyte). If the worker is unreachable the bot renders locally.
 IMAGE_WORKER_URL = os.getenv("IMAGE_WORKER_URL", "").strip().rstrip("/")
 IMAGE_WORKER_SECRET = os.getenv("IMAGE_WORKER_SECRET", "").strip()
+
 
 def _int_list(name: str) -> list[int]:
     return [int(part) for part in re.split(r"[,\s]+", os.getenv(name, "")) if part.isdigit()]
@@ -82,22 +86,24 @@ DEFAULT_BACKGROUND = ASSETS_DIR / "backgrounds" / "default.png"
 
 # --- Welcome image ---------------------------------------------------------
 IMAGE_WIDTH = 1200
-IMAGE_HEIGHT = 406                                      # same ratio as the default banner (500x169)
-MAX_BACKGROUND_BYTES = 15 * 1024 * 1024                 # upload limit for any image: 15 MB
-MAX_BACKGROUND_PIXELS = 16_000_000                      # PNG: it is decoded fully, so this protects RAM
-MAX_JPEG_PIXELS = 80_000_000                            # JPEG is decoded at reduced size (draft mode)
-MAX_STORED_BACKGROUND_BYTES = 600 * 1024                # what is kept in the database after resizing
+IMAGE_HEIGHT = 406  # same ratio as the default banner (500x169)
+MAX_BACKGROUND_BYTES = 15 * 1024 * 1024  # upload limit for any image: 15 MB
+MAX_BACKGROUND_PIXELS = 16_000_000  # PNG: it is decoded fully, so this protects RAM
+MAX_JPEG_PIXELS = 80_000_000  # JPEG is decoded at reduced size (draft mode)
+MAX_STORED_BACKGROUND_BYTES = 600 * 1024  # what is kept in the database after resizing
 
 # The "generating..." thumbnail shown next to the placeholder embed (a transparent GIF).
 LOADING_IMAGE = ASSETS_DIR / "loading.gif"
-LOADING_SIZE = 240                                      # pixels; it is shown small
+LOADING_SIZE = 240  # pixels; it is shown small
 LOADING_MAX_FRAMES = 40
-LOADING_MAX_PIXELS = 6_000_000                          # it is shrunk to 240 px anyway, so no need for more
-LOADING_MAX_BYTES = 2 * 1024 * 1024                     # what is kept in the database
+LOADING_MAX_PIXELS = 6_000_000  # it is shrunk to 240 px anyway, so no need for more
+LOADING_MAX_BYTES = 2 * 1024 * 1024  # what is kept in the database
+
 
 def _env_int(name: str, default: int) -> int:
     value = os.getenv(name, "").strip()
     return int(value) if value.isdigit() else default
+
 
 # --- Public status page ---------------------------------------------------------
 # The website reads GET /status from the browser, so that answer carries a CORS header for the
@@ -114,7 +120,7 @@ ROLE_SWAP_GIVE_ROLE_ID = _env_int("ROLE_SWAP_GIVE_ROLE_ID", 1568489425074135151)
 # --- Invite command (cogs/invite.py) -----------------------------------------
 # Bot homepage shown on the /邀請 embed. Override with HOMEPAGE_URL in .env if it moves.
 HOMEPAGE_URL = os.getenv("HOMEPAGE_URL", "").strip() or "https://mason4819.github.io/%E8%BF%8E%E8%B3%93%E5%AE%A2WCB/"
-INVITE_COOLDOWN_SECONDS = 30            # per member, so nobody can flood a channel with invite cards
+INVITE_COOLDOWN_SECONDS = 30  # per member, so nobody can flood a channel with invite cards
 INVITE_COLOR = 0x8E9297
 
 # --- Message defaults and limits -------------------------------------------
@@ -123,6 +129,6 @@ DEFAULT_LEAVE_MESSAGE = "{username} 離開了 {server}，目前共有 {member_co
 MAX_MESSAGE_LENGTH = 1000
 
 # --- Embed colours ---------------------------------------------------------
-WELCOME_COLOR = 0x8E9297   # neutral grey for system embeds; welcome embeds follow the image theme
+WELCOME_COLOR = 0x8E9297  # neutral grey for system embeds; welcome embeds follow the image theme
 LEAVE_COLOR = 0x6B7280
 WARNING_COLOR = 0xF59E0B

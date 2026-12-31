@@ -8,6 +8,7 @@ Everything a server may customise once it is active is read through the small he
 the rest of the bot never has to know the rules, and a server without the features behaves
 exactly as before.
 """
+
 import random
 import re
 import secrets
@@ -16,7 +17,7 @@ from typing import Optional
 
 import database
 
-KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"        # no 0/O/1/I, so keys are easy to read out loud
+KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I, so keys are easy to read out loud
 GROUPS = (6, 6, 6, 3)
 KEY_PATTERN = re.compile(r"^[A-Z0-9]{6}-[A-Z0-9]{6}-[A-Z0-9]{6}-[A-Z0-9]{3}$")
 CONTACT = "@mason48191（Discord）"
@@ -47,7 +48,7 @@ def normalise(text: str) -> Optional[str]:
         return None
     parts, start = [], 0
     for size in GROUPS:
-        parts.append(compact[start:start + size])
+        parts.append(compact[start : start + size])
         start += size
     key = "-".join(parts)
     return key if KEY_PATTERN.match(key) else None
@@ -92,7 +93,7 @@ class Throttle:
             self._locked[user_id] = now + self.lock
             recent = []
         self._fails[user_id] = recent
-        if len(self._fails) > 2000:               # never grow without limit
+        if len(self._fails) > 2000:  # never grow without limit
             self._fails = {k: v for k, v in self._fails.items() if v and now - v[-1] < self.window}
 
     def success(self, user_id: int) -> None:

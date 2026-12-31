@@ -10,6 +10,7 @@ member cannot add more people.
 
 The back office page is a separate rule: only the user IDs in the OWNER_IDS environment variable.
 """
+
 import discord
 from discord import app_commands
 
@@ -36,8 +37,7 @@ def is_bot_owner(user_id: int) -> bool:
 
 def is_owner_or_admin(interaction: discord.Interaction) -> bool:
     guild = interaction.guild
-    return guild is not None and (interaction.user.id == guild.owner_id
-                                  or interaction.permissions.administrator)
+    return guild is not None and (interaction.user.id == guild.owner_id or interaction.permissions.administrator)
 
 
 async def is_authorized(interaction: discord.Interaction) -> bool:
