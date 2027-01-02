@@ -16,7 +16,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Version: the whole number is bumped for important updates, the decimal for small ones (V2.1 -> V2.2 -> V3.0).
 # This is the only place to change it; see the version history in README.md.
-VERSION = "V7.6"
+VERSION = "V7.7"
 
 STARTED_AT = time.time()  # roughly when this process started (for the uptime display)
 
