@@ -4,6 +4,7 @@ A provider without keys is skipped. One that fails is skipped for COOLDOWN_SECON
 """
 
 import asyncio
+import datetime
 import logging
 import time
 from typing import Optional
@@ -22,6 +23,19 @@ TIMEOUT = aiohttp.ClientTimeout(total=25)
 
 _down_until: dict[str, float] = {}
 
+TAIPEI = datetime.timezone(datetime.timedelta(hours=8), "Asia/Taipei")  # Taiwan has no daylight saving
+
+
+def system_prompt(now: Optional[datetime.datetime] = None) -> str:
+    """The persona plus the current Taipei time, rebuilt for every request."""
+    now = (now or datetime.datetime.now(TAIPEI)).astimezone(TAIPEI)
+    weekday = "一二三四五六日"[now.weekday()]
+    return (
+        f"{SYSTEM_PROMPT}\n\n【目前時間】\n"
+        f"台北時間（Asia/Taipei，UTC+8）：{now.year} 年 {now.month} 月 {now.day} 日（星期{weekday}）{now:%H:%M}。\n"
+        "需要日期、時間、星期或天數時以此為準，問候與反應也要符合現在的時段。沒被問到時不必特地報時。"
+    )
+
 
 async def _post(url: str, headers: dict, body: dict) -> dict:
     async with remote._get_session().post(url, headers=headers, json=body, timeout=TIMEOUT) as response:
@@ -32,7 +46,7 @@ async def _post(url: str, headers: dict, body: dict) -> dict:
 
 async def _gemini(messages: list[dict]) -> str:
     body = {
-        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "system_instruction": {"parts": [{"text": system_prompt()}]},
         "contents": [
             {"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
             for m in messages
@@ -53,7 +67,7 @@ async def _openai_style(url: str, key: str, body: dict) -> str:
 async def _groq(messages: list[dict]) -> str:
     body = {
         "model": config.GROQ_MODEL,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
+        "messages": [{"role": "system", "content": system_prompt()}, *messages],
         "max_completion_tokens": MAX_TOKENS,
     }
     if "gpt-oss" in config.GROQ_MODEL:
@@ -65,7 +79,7 @@ async def _cloudflare(messages: list[dict]) -> str:
     url = f"https://api.cloudflare.com/client/v4/accounts/{config.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
     body = {
         "model": config.CLOUDFLARE_MODEL,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
+        "messages": [{"role": "system", "content": system_prompt()}, *messages],
         "max_tokens": MAX_TOKENS,
     }
     return await _openai_style(url, config.CLOUDFLARE_API_TOKEN, body)
