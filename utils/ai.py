@@ -97,8 +97,17 @@ def is_enabled() -> bool:
     return any(ready for _, ready, _ in _providers())
 
 
+def with_time(messages: list[dict]) -> list[dict]:
+    """Also put the time right next to the question: models often overlook the end of a long system prompt."""
+    now = datetime.datetime.now(TAIPEI)
+    stamp = f"〔系統資訊：現在是台北時間 {now:%Y-%m-%d %H:%M}，星期{'一二三四五六日'[now.weekday()]}〕"
+    last = messages[-1]
+    return [*messages[:-1], {**last, "content": f"{stamp}\n{last['content']}"}]
+
+
 async def reply(messages: list[dict]) -> Optional[str]:
     """The first provider that answers wins. None = none of them could."""
+    messages = with_time(messages)
     for name, ready, ask in _providers():
         if not ready or time.monotonic() < _down_until.get(name, 0):
             continue

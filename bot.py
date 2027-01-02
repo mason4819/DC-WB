@@ -91,6 +91,7 @@ class WelcomeBot(commands.Bot):
         intents.members = True
         intents.guild_messages = True  # mentions, for the AI chat
         intents.dm_messages = True
+        intents.message_content = True  # AI chat reads the channel; dropped in setup_hook if not enabled
         super().__init__(
             command_prefix=commands.when_mentioned,  # no prefix commands, slash only
             intents=intents,
@@ -112,6 +113,11 @@ class WelcomeBot(commands.Bot):
         await self.start(config.TOKEN)
 
     async def setup_hook(self) -> None:
+        # Asking for a privileged intent that is off in the Developer Portal would stop the whole bot.
+        flags = (await self.application_info()).flags
+        if not (flags.gateway_message_content or flags.gateway_message_content_limited):
+            self._connection._intents.message_content = False  # used when the gateway connects, after this
+            log.warning("MESSAGE CONTENT INTENT is off: the AI chat cannot read other people's messages")
         for extension in EXTENSIONS:
             await self.load_extension(extension)
         if config.SYNC_COMMANDS:
