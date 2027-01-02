@@ -1,6 +1,6 @@
 # 里見光鑽　完整說明書
 
-**版本 V7.0**　｜　Discord 歡迎機器人：歡迎訊息、離開訊息、歡迎圖片、自動身分組、進階功能序號、後臺管理
+**版本 V7.1**　｜　Discord 歡迎機器人：歡迎訊息、離開訊息、歡迎圖片、自動身分組、進階功能序號、後臺管理
 
 > 官方首頁：<https://mason4819.github.io/%E8%BF%8E%E8%B3%93%E5%AE%A2WCB/>　｜　取得進階功能序號、回報問題：聯絡 **@mason48191**（Discord）
 
@@ -613,7 +613,7 @@ python bot.py
 ```
 
 - 資料表在第一次啟動時**自動建立**（`data/bot.db`），不需要手動初始化。
-- 看到「Welcome Bot V7.0 starting」與「Synced N slash commands」就代表成功；指令可能要 1 到 2 分鐘才出現在 Discord。
+- 看到「Welcome Bot V7.1 starting」與「Synced N slash commands」就代表成功；指令可能要 1 到 2 分鐘才出現在 Discord。
 - `SYNC_COMMANDS`（預設 `true`）：啟動時比對指令內容，**沒變就不呼叫 Discord 登錄**；填 `false` 則完全不登錄。
 
 ### 15.5 第一次啟動後的確認清單
@@ -1027,10 +1027,11 @@ WelcomeBot/
 | V5.3 | 修正設定面板按鈕偶爾出現交互失敗 |
 | V6.0 | 歡迎圖片可用 Pixabay 隨機山景（兩台主機都設定 `PIXABAY_API_KEY`；100 次／60 秒以上改用預設橫幅） |
 | V7.0 | 角色改為里見光鑽；新增 AI 聊天（Gemini → Groq → Cloudflare） |
+| V7.1 | 缺少 AI 金鑰時回覆提示，不再沒有反應 |
 
 
 **授權**：內建的 Noto Sans 字型（繁中、簡中、日文、韓文、符號、Emoji）採用 SIL Open Font License。預設橫幅圖片放在 `assets/backgrounds/default.png`。機器人的程式與說明書由擁有者維護；使用、取得序號或回報問題，請聯絡 **@mason48191（Discord）**。
 
 ---
 
-*里見光鑽　V7.0　完整說明書*
+*里見光鑽　V7.1　完整說明書*

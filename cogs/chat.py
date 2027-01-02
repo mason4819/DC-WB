@@ -47,9 +47,16 @@ class ChatCog(commands.Cog, name="Chat"):
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         me = self.bot.user
-        if message.author.bot or me is None or not ai.is_enabled():
+        if message.author.bot or me is None:
             return
         if message.guild is not None and (message.mention_everyone or me not in message.mentions):
+            return
+        if not ai.is_enabled():  # say so instead of staying silent
+            log.warning("AI chat: no API key is set on this host")
+            try:
+                await message.reply("非常抱歉，聊天功能尚未設定完成（主機缺少 AI 金鑰）。", allowed_mentions=NO_PINGS)
+            except discord.HTTPException:
+                pass
             return
         text = re.sub(rf"<@!?{me.id}>", "", message.content).strip()[:MAX_INPUT]
         user_id = message.author.id
