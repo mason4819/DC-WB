@@ -16,7 +16,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Version: the whole number is bumped for important updates, the decimal for small ones (V2.1 -> V2.2 -> V3.0).
 # This is the only place to change it; see the version history in README.md.
-VERSION = "V6.0"
+VERSION = "V7.0"
 
 STARTED_AT = time.time()  # roughly when this process started (for the uptime display)
 
@@ -50,6 +50,15 @@ TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
 # (for example on Wispbyte). If the worker is unreachable the bot renders locally.
 IMAGE_WORKER_URL = os.getenv("IMAGE_WORKER_URL", "").strip().rstrip("/")
 IMAGE_WORKER_SECRET = os.getenv("IMAGE_WORKER_SECRET", "").strip()
+# AI chat: a provider without keys is skipped
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.5-flash-lite"
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-20b"
+CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+CLOUDFLARE_MODEL = os.getenv("CLOUDFLARE_MODEL", "").strip() or "@cf/zai-org/glm-4.7-flash"
+AI_DAILY_LIMIT = int(os.getenv("AI_DAILY_LIMIT", "").strip() or 20)  # answers per user per day
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()  # set on BOTH hosts for random mountain backgrounds
 
 

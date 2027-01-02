@@ -40,6 +40,7 @@ EXTENSIONS = (
     "cogs.autorole",
     "cogs.roleswap",
     "cogs.guildguard",
+    "cogs.chat",  # AI replies to mentions and private messages
 )
 
 
@@ -88,6 +89,8 @@ class WelcomeBot(commands.Bot):
         intents = discord.Intents.none()
         intents.guilds = True
         intents.members = True
+        intents.guild_messages = True  # mentions, for the AI chat
+        intents.dm_messages = True
         super().__init__(
             command_prefix=commands.when_mentioned,  # no prefix commands, slash only
             intents=intents,

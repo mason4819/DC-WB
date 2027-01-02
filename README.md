@@ -1,10 +1,10 @@
-# 迎賓客 WCB　完整說明書
+# 里見光鑽　完整說明書
 
-**版本 V6.0**　｜　Discord 歡迎機器人：歡迎訊息、離開訊息、歡迎圖片、自動身分組、進階功能序號、後臺管理
+**版本 V7.0**　｜　Discord 歡迎機器人：歡迎訊息、離開訊息、歡迎圖片、自動身分組、進階功能序號、後臺管理
 
 > 官方首頁：<https://mason4819.github.io/%E8%BF%8E%E8%B3%93%E5%AE%A2WCB/>　｜　取得進階功能序號、回報問題：聯絡 **@mason48191**（Discord）
 
-這份說明書涵蓋迎賓客 WCB 的**全部範圍**：怎麼邀請與使用、每一個面板頁面與按鈕、每一項設定的行為與限制、進階功能與序號、機器人擁有者的後臺、部署與維護、資料與隱私、效能設計、疑難排解。依你的身分直接看對應的章節即可：
+這份說明書涵蓋里見光鑽 的**全部範圍**：怎麼邀請與使用、每一個面板頁面與按鈕、每一項設定的行為與限制、進階功能與序號、機器人擁有者的後臺、部署與維護、資料與隱私、效能設計、疑難排解。依你的身分直接看對應的章節即可：
 
 | 你是 | 建議閱讀 |
 | --- | --- |
@@ -18,7 +18,7 @@
 
 ## 目錄
 
-1. [迎賓客 WCB 是什麼](#1-迎賓客-wcb-是什麼)
+1. [里見光鑽 是什麼](#1-里見光鑽-是什麼)
 2. [快速開始（五分鐘）](#2-快速開始五分鐘)
 3. [邀請機器人與需要的權限](#3-邀請機器人與需要的權限)
 4. [指令總覽](#4-指令總覽)
@@ -44,9 +44,9 @@
 
 ---
 
-## 1. 迎賓客 WCB 是什麼
+## 1. 里見光鑽 是什麼
 
-迎賓客 WCB 是為**小型主機（512MB RAM）**設計的輕量 Discord 機器人。只使用 Python、discord.py、SQLite（或 Turso）與 Pillow，沒有大型框架，大部分時間都在等事件，不做多餘的工作。
+里見光鑽 是為**小型主機（512MB RAM）**設計的輕量 Discord 機器人。只使用 Python、discord.py、SQLite（或 Turso）與 Pillow，沒有大型框架，大部分時間都在等事件，不做多餘的工作。
 
 ### 1.1 功能總覽
 
@@ -582,7 +582,7 @@ python3 --version   # 需要 3.11 以上
 
 ### 15.2 建立 Discord 機器人
 
-1. 開啟 <https://discord.com/developers/applications> → **New Application**，名稱填「迎賓客 WCB」。
+1. 開啟 <https://discord.com/developers/applications> → **New Application**，名稱填「里見光鑽」。
 2. 左側 **Bot** → **Reset Token** → 複製 Token（只會顯示一次，**不要外流**）。
 3. 同一頁的 **Privileged Gateway Intents**：只開 **SERVER MEMBERS INTENT**。
 4. 左側 **OAuth2 → URL Generator**：Scopes 勾 `bot`、`applications.commands`；Bot Permissions 勾 View Channels、Send Messages、Embed Links、Attach Files、Manage Roles。
@@ -613,7 +613,7 @@ python bot.py
 ```
 
 - 資料表在第一次啟動時**自動建立**（`data/bot.db`），不需要手動初始化。
-- 看到「Welcome Bot V6.0 starting」與「Synced N slash commands」就代表成功；指令可能要 1 到 2 分鐘才出現在 Discord。
+- 看到「Welcome Bot V7.0 starting」與「Synced N slash commands」就代表成功；指令可能要 1 到 2 分鐘才出現在 Discord。
 - `SYNC_COMMANDS`（預設 `true`）：啟動時比對指令內容，**沒變就不呼叫 Discord 登錄**；填 `false` 則完全不登錄。
 
 ### 15.5 第一次啟動後的確認清單
@@ -786,13 +786,13 @@ Turso 是雲端 SQLite，免費方案不需信用卡（額度以官網為準）�
 
 ## 18. 效能與資源設計
 
-迎賓客 WCB 的目標是在很小的主機上長時間穩定運作。以下是設計重點與已做的優化。
+里見光鑽 的目標是在很小的主機上長時間穩定運作。以下是設計重點與已做的優化。
 
 ### 18.1 設計
 
 | 項目 | 做法 |
 | --- | --- |
-| Intents | 只開 `guilds` 與 `members`；不接收訊息、不接收在線狀態 |
+| Intents | 開 `guilds`、`members`、訊息與私訊事件（只讀得到提及與私訊的內容）；不接收在線狀態 |
 | 記憶體 | 關閉訊息與成員快取，不下載成員清單；單一進程；日誌只輸出到標準輸出 |
 | 事件驅動 | 加入、離開、身分組變化都由事件觸發；平常沒有迴圈在輪詢 |
 | 設定讀取 | 各伺服器設定讀一次後放在記憶體，成員加入時不連資料庫；只有管理員改設定才寫入 |
@@ -929,6 +929,20 @@ WelcomeBot/
 
 ---
 
+## AI 聊天
+
+在伺服器 @ 機器人，或直接私訊它，就會以里見光鑽的語氣回答。每人每天預設 20 次。對話只暫存在記憶體，重啟後清除。訊息內容會傳送給下列服務商處理；Gemini 免費層的內容可能被 Google 用於改進產品。
+
+| 環境變數 | 說明 |
+|---|---|
+| `GEMINI_API_KEY` | 主要 |
+| `GROQ_API_KEY` | 備用一 |
+| `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN` | 備用二 |
+| `GEMINI_MODEL`、`GROQ_MODEL`、`CLOUDFLARE_MODEL` | 選填，更換模型 |
+| `AI_DAILY_LIMIT` | 選填，每人每日次數 |
+
+角色設定在 `utils/persona.py`。兩台主機都要填，接手時才能繼續聊天。
+
 ## 21. 資料與隱私
 
 **機器人會保存的資料**（只存設定，不存聊天）：
@@ -1012,10 +1026,11 @@ WelcomeBot/
 | V5.2 | 統一程式排版；移除未使用的程式 |
 | V5.3 | 修正設定面板按鈕偶爾出現交互失敗 |
 | V6.0 | 歡迎圖片可用 Pixabay 隨機山景（兩台主機都設定 `PIXABAY_API_KEY`；100 次／60 秒以上改用預設橫幅） |
+| V7.0 | 角色改為里見光鑽；新增 AI 聊天（Gemini → Groq → Cloudflare） |
 
 
 **授權**：內建的 Noto Sans 字型（繁中、簡中、日文、韓文、符號、Emoji）採用 SIL Open Font License。預設橫幅圖片放在 `assets/backgrounds/default.png`。機器人的程式與說明書由擁有者維護；使用、取得序號或回報問題，請聯絡 **@mason48191（Discord）**。
 
 ---
 
-*迎賓客 WCB　V6.0　完整說明書*
+*里見光鑽　V7.0　完整說明書*

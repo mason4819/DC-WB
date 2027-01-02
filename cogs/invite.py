@@ -36,7 +36,7 @@ def build_invite(bot: commands.Bot) -> tuple[discord.Embed, discord.ui.View]:
     avatar = bot.user.display_avatar.url if bot.user.display_avatar else None
 
     embed = discord.Embed(
-        title="把迎賓客帶到你的伺服器",
+        title="把里見光鑽帶到您的伺服器",
         description=("輕量、穩定、全中文的歡迎機器人。\n新成員一加入，就有一張專屬的歡迎圖迎接他們。"),
         colour=config.INVITE_COLOR,
     )
