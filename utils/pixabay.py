@@ -149,7 +149,7 @@ async def fetch() -> Optional[bytes]:
         return None
     _turn += 1
     sources = [fetch_local, remote.mountain]
-    if _turn % 2 == 0:
+    if config.HOST_ROLE == "main" or (not config.HOST_ROLE and _turn % 2 == 0):  # support host fetches first
         sources.reverse()
     for source in sources:
         picture = await source()

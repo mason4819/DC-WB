@@ -72,6 +72,18 @@ async def _mountain(request: web.Request) -> web.Response:
     return web.Response(body=picture, content_type="image/jpeg")
 
 
+async def _handover(request: web.Request) -> web.Response:
+    body = await request.read()
+    if not config.IMAGE_WORKER_SECRET or body != b"handover" or not _signed(request, body):
+        return web.Response(status=401, text="unauthorized")
+    supervisor = ha.active_supervisor
+    if config.HOST_ROLE != "support" or supervisor is None or supervisor.role != "leader":
+        return web.Response(status=409, text="not leading as support")
+    log.info("The main host is back; handing the lead to it")
+    supervisor.request_handover(0)
+    return web.Response(text="ok")
+
+
 async def _render(request: web.Request) -> web.Response:
     secret = config.IMAGE_WORKER_SECRET
     if not secret:
@@ -140,7 +152,7 @@ def create_app(role: Callable[[], str]) -> web.Application:
             web.get("/health", _ok),
             web.get("/status", status),
             web.post("/render", _render),
-            web.post("/mountain", _mountain),
+            web.post("/mountain", _mountain), web.post("/handover", _handover),
         ]
     )
     return app

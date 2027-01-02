@@ -16,7 +16,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Version: the whole number is bumped for important updates, the decimal for small ones (V2.1 -> V2.2 -> V3.0).
 # This is the only place to change it; see the version history in README.md.
-VERSION = "V7.7"
+VERSION = "V8.0"
 
 STARTED_AT = time.time()  # roughly when this process started (for the uptime display)
 
@@ -80,6 +80,15 @@ NODE_NAME = os.getenv("NODE_NAME", "").strip() or socket.gethostname()
 # IMAGE_WORKER_URL is also set). Falls back to IMAGE_WORKER_URL.
 PEER_URL = (os.getenv("PEER_URL", "").strip() or IMAGE_WORKER_URL).rstrip("/")
 HA_ENABLED = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
+
+# Fixed division of work between the two hosts (empty = old behaviour, whoever starts first leads).
+#   main    : Discord connection, commands, AI chat; images are drawn by the other host
+#   support : draws images and fetches Pixabay pictures; takes over everything while main is down
+HOST_ROLE = os.getenv("HOST_ROLE", "").strip().lower()
+if HOST_ROLE == "main":
+    IMAGE_WORKER_URL = IMAGE_WORKER_URL or PEER_URL
+elif HOST_ROLE == "support":
+    IMAGE_WORKER_URL = ""  # this host is the one that draws
 
 # Optional low-priority busywork while the process has nothing to do (see busywork.py).
 KEEP_BUSY = os.getenv("KEEP_BUSY", "true").strip().lower() in {"1", "true", "yes", "on"}

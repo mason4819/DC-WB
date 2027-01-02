@@ -181,7 +181,7 @@ async def amain() -> Optional[str]:
 
         if config.HA_ENABLED:
             holder = f"{config.NODE_NAME}-{uuid.uuid4().hex[:6]}"
-            log.info("Failover mode on as %s", holder)
+            log.info("Failover mode on as %s (role: %s)", holder, config.HOST_ROLE or "not set")
             supervisor = ha.Supervisor(
                 holder,
                 WelcomeBot,
@@ -189,6 +189,7 @@ async def amain() -> Optional[str]:
                 database.release_lease,
                 fatal=FATAL_ERRORS,
                 on_activate=database.clear_cache,
+                reclaim=remote.ask_handover if config.HOST_ROLE == "main" else None,
             )
             ha.active_supervisor = supervisor
             await supervisor.run(stop)

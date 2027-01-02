@@ -114,6 +114,20 @@ async def mountain() -> Optional[bytes]:
         return None
 
 
+async def ask_handover() -> bool:
+    """Main host: ask the support host, which is leading, to give the lead back."""
+    if not (config.PEER_URL and config.IMAGE_WORKER_SECRET):
+        return False
+    body = b"handover"
+    timestamp = str(int(time.time()))
+    headers = {"X-Timestamp": timestamp, "X-Signature": sign(config.IMAGE_WORKER_SECRET, timestamp, body)}
+    try:
+        async with _get_session().post(f"{config.PEER_URL}/handover", data=body, headers=headers) as response:
+            return response.status == 200
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        return False
+
+
 async def close() -> None:
     if _session is not None and not _session.closed:
         await _session.close()

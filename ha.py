@@ -30,6 +30,8 @@ LEASE_TTL = 45
 CHECK_INTERVAL = 10
 FENCE_AFTER = 30
 CRASH_COOLDOWN = 30
+RECLAIM_DELAY = 60  # the main host waits this long after starting before asking to lead again
+RECLAIM_AFTER_CRASH = 600  # and much longer after its own bot crashed, so the two do not keep swapping
 PEER_DOWN_INTERVAL = 60  # the other host is not answering: look again every minute
 PEER_UP_INTERVAL = 300  # both hosts are up: every 5 minutes
 
@@ -54,7 +56,11 @@ class Supervisor:
         fence: float = FENCE_AFTER,
         crash_cooldown: float = CRASH_COOLDOWN,
         call_timeout: float = 12.0,
+        reclaim: Optional[Callable[[], Awaitable[object]]] = None,
+        reclaim_delay: float = RECLAIM_DELAY,
     ) -> None:
+        self._reclaim = reclaim  # main host only: ask the other host to hand the lead back
+        self._reclaim_at = time.monotonic() + reclaim_delay
         self.holder = holder
         self.role = "standby"
         self.fatal_error: Optional[BaseException] = None
@@ -145,12 +151,15 @@ class Supervisor:
                         log.error("The bot stopped unexpectedly: %r. Handing over to the other host.", error)
                         await self._release_quietly()
                         cooldown_until = now + self._crash_cooldown
+                        self._reclaim_at = now + RECLAIM_AFTER_CRASH
                     elif held is False:
                         await self._stop_bot("the other host owns the lease now")
                     elif held is None and now - last_confirmed > self._fence:
                         await self._stop_bot("could not confirm the lease in time (safety stop)")
                 elif held and now >= cooldown_until:
                     self._start_bot()
+                elif held is False and self._reclaim is not None and now >= max(cooldown_until, self._reclaim_at):
+                    await self._reclaim()  # the other host releases the lease; we get it on the next check
 
                 await self._sleep(stop)
         finally:
